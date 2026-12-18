@@ -14,6 +14,8 @@ def test_nixpacks_toml_builds_frontend_and_starts_bot():
     pinned = json.loads((ROOT / "webapp" / "package.json").read_text())["packageManager"]
     assert f"npx --yes {pinned} install --frozen-lockfile" in build
     assert f"npx --yes {pinned} build" in build
+    # Node из nixpkgs Railway (22.10) ниже, чем нужно Vite 8 (>=22.12): pnpm качает свой
+    assert "npm_config_use_node_version=22." in build
     assert cfg["start"]["cmd"] == "python main.py"
 
 
