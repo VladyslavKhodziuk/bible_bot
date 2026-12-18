@@ -34,7 +34,7 @@ Env vars (loaded by `config.py` via `python-dotenv`):
 - `GEMINI_API_KEY` — Google Gemini key for AI Pastor (**required**, raises on missing).
 - `ADMIN_IDS` — comma-separated tg IDs for feedback notifications and admin alerts (optional).
 - `PORT` — port of the FastAPI server that runs inside the bot process (default `8080`; Railway sets it).
-- `WEBAPP_URL` — public https URL of the Mini App (default empty).
+- `WEBAPP_URL` — public https URL of the Mini App (default empty). `/app` (admins only, `handlers/app_entry.py`) shows the `web_app` button only for an `https://` value, otherwise tells the admin it is unset.
 - `DEFAULT_TZ` — IANA zone used for new users / unknown-zone fallback (default `Europe/Madrid`).
 - `FEEDBACK_REVIEW_CHAT_ID` / `FEEDBACK_BUG_CHAT_ID` / `FEEDBACK_IDEA_CHAT_ID` — group chats per feedback kind; missing → falls back to ADMIN_IDS DM.
 - `DONATE_MONOBANK_URL` / `DONATE_MONOBANK_CARD` / `DONATE_REVOLUT_URL` / `DONATE_PAYPAL_URL` / `DONATE_CRYPTO_URL` / `DONATE_BIZUM_PHONE` — external donation links/numbers; a button only renders if its env var is set.
@@ -73,7 +73,7 @@ E2E in CI sets `E2E_PYTHON` (interpreter for `scripts/e2e_server.py`; default `.
 **Router order** in `main.py` (top to bottom):
 - `reply_menu` — **first**. The persistent reply-keyboard buttons ("Main menu / Settings / FAQ / Support") arrive as plain text; matching them with an exact-label filter here lets them work as a global FSM-escape even when feedback/donate are awaiting input.
 - `feedback`, `donate` — own FSM states that intercept text input; must come before plain-text catch-alls.
-- `start`, `menu`, `help`, `settings`, `read`, `verse`, `topics`, `pray`, `prayer_notifications`, `prayer_favorites`, `bookmarks`, `notifications`, `cabinet`, `search`, `plan`, `ai_pastor` — normal feature routers.
+- `start`, `menu`, `help`, `settings`, `read`, `verse`, `topics`, `pray`, `prayer_notifications`, `prayer_favorites`, `bookmarks`, `notifications`, `cabinet`, `search`, `plan`, `ai_pastor`, `app_entry` (`/app`, admin-only filter; non-admins fall through) — normal feature routers.
 - `chatid` — **before** `freetext`, so forwarded messages (`F.forward_origin`) reach the chat-id reveal before the catch-all.
 - `freetext` — **last**. Catches all unhandled text and runs the soft escalation prompt (see "Freetext catch-all").
 
@@ -156,3 +156,7 @@ Scaling out would need: a shared FSM storage (e.g. Redis), throttling/analytics/
 **Per-update user cache (`services/user_service.py`).** `AnalyticsMiddleware` calls `UserService.start_update_cache()` at the start of every update, so handlers may call `UserService.get(tg_id)` freely — only the first call per update hits the DB. Outside an update (scheduler) there is no cache. **Any code that writes to `User` must call `UserService.forget(tg_id)`** (all `UserService.set_*`, `create`, `CounterService.touch`/`mark_explained`, `PrayerCounterService.touch` already do), or a later `get` in the same update returns stale data. When a user row is missing, fall back to `DEFAULT_LANG` and `BibleService.get_translation_for_lang(lang)`, never a hardcoded language.
 
 **User language vs translation.** `User.lang` is the **UI** language (one of 4); `User.translation` is the **Bible** translation code (one of 7, e.g. `ru_synodal`). These are independent — a Ukrainian-UI user may read the KJV. `BibleService.get_translation_for_lang()` picks a sensible default when first creating a user.
+
+### Deploy build (Railway)
+
+`nixpacks.toml` adds Node 22 + pnpm to the Python build and runs `cd webapp && pnpm install --frozen-lockfile && pnpm build`, so one service serves both the bot and `webapp/dist`; start is still `python main.py`, Volume/`BOT_DATA_DIR` unchanged. Manual owner steps (domain, `WEBAPP_URL`, @BotFather) are in `DEPLOY.md` A6.2. New API endpoint → tests + `export_openapi.py` + `pnpm gen:api`.

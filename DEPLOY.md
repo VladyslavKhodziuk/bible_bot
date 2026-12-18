@@ -37,7 +37,10 @@
 2. Railway соберёт по **Nixpacks** (Python определится по `requirements.txt`).
    Версия Python берётся из `.python-version` (3.12). Start-команда
    (`python main.py`) и restart-policy заданы в `railway.json` — трогать в UI
-   не нужно.
+   не нужно. `nixpacks.toml` добавляет Node 22 + pnpm и на этапе сборки делает
+   `cd webapp && pnpm install --frozen-lockfile && pnpm build` — получается
+   `webapp/dist`, который раздаёт тот же процесс (Mini App). Сервис по-прежнему
+   один, Volume и `BOT_DATA_DIR` не меняются.
 
 > Первый билд **упадёт/закрашится** — это нормально: ещё нет переменных
 > окружения (`BOT_TOKEN`/`GEMINI_API_KEY` обязательны, без них `config.py`
@@ -83,6 +86,9 @@ TZ=Europe/Madrid
 # Админы/поддержка
 ADMIN_IDS=<твой tg id[,ещё]>
 DEFAULT_TZ=Europe/Madrid
+
+# Mini App (после A6.2; пока пусто — /app скажет, что WEBAPP_URL не задан)
+WEBAPP_URL=
 
 # Опционально — фидбек-группы (можно позже; пусто → фидбек в ЛС админам)
 FEEDBACK_REVIEW_CHAT_ID=
@@ -168,6 +174,25 @@ python scripts/verify_data.py compare /data/before.json /data/bot.db
 ```bash
 python scripts/anonymize_db.py bot-2026-12-18.db bot-anon.db
 ```
+
+## A6.2. Подключение Mini App (делает владелец вручную)
+
+1. **Домен.** Railway → сервис → Settings → Networking → **Generate Domain**
+   (порт — `$PORT`, Railway подставляет его сам; процесс слушает его).
+2. **`WEBAPP_URL`.** Variables → `WEBAPP_URL=https://<сгенерированный-домен>`
+   (только https, без завершающего `/`). Сервис перезапустится.
+3. **@BotFather.** `/newapp` (или Bot Settings → Configure Mini App / Menu
+   Button) → выбрать прод-бота → URL = `WEBAPP_URL`; превью 640×360
+   (`botfather-preview.png`), если уже готово, иначе позже.
+4. **Порядок выкатки:** бэкап + `verify_data.py snapshot` (A6.1) → мёрдж в
+   `main` → Railway собирает → в логах `Uvicorn running` и `Persistence OK` →
+   `verify_data.py compare` → код выхода `0`.
+5. **Проверка с телефона админа:** `/app` → кнопка «Открыть Bible Way» →
+   приложение открывается, имя и язык верные, 5 вкладок переключаются, тёмная
+   тема работает. `/app` отвечает только `ADMIN_IDS`; остальным — как будто
+   команды нет.
+6. Проверка без Telegram: `curl https://<домен>/api/health` →
+   `{"status":"ok"}`.
 
 ## A6.5. Что делать, если бот стартовал с пустой БД
 
