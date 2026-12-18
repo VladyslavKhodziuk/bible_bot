@@ -10,6 +10,7 @@ from aiogram.exceptions import TelegramBadRequest
 from services.user_service import UserService
 from services.bot_meta import get_bot_username
 from services.share import prayer_share_link_html
+from services.prayer_text import prayer_card_block, random_prayer_text
 from services.prayer_service import PrayerService
 from services.prayer_favorite_service import PrayerFavoriteService
 from services.prayer_counter_service import (
@@ -53,37 +54,10 @@ def _daily_header(lang: str) -> str:
     return t("pray.card_title", lang, date=date_str)
 
 
-def _prayer_card_block(prayer: dict, lang: str, header: str) -> list[str]:
-    """Сама карточка молитвы (<blockquote> с заголовком, текстом и стихом).
-
-    Возвращает список строк — вызывающий склеит их с собственным заголовком.
-    """
-    parts = [
-        f"<blockquote><b>{header}</b>",
-        "",
-        f"<b>{prayer['title']}</b>",
-        f"<i>«{prayer['text']}»</i>",
-    ]
-
-    ref = prayer.get("ref")
-    if ref:
-        parts.append("")
-        parts.append(t(
-            "pray.verse_line",
-            lang,
-            book=ref["book"],
-            chapter=ref["chapter"],
-            verse=ref["verse"],
-            verse_text=ref["text"],
-        ))
-    parts.append("</blockquote>")
-    return parts
-
-
 def _build_card_text(prayer: dict, lang: str, bot_username: str) -> str:
     """Карточка «Молитва на сегодня» с заголовком раздела и share-ссылкой."""
     parts = [t("pray.title", lang), "", t("pray.year_headline", lang), ""]
-    parts.extend(_prayer_card_block(prayer, lang, _daily_header(lang)))
+    parts.extend(prayer_card_block(prayer, lang, _daily_header(lang)))
     parts.append("")
     parts.append(t("pray.counter.activity_cta", lang))
     share = prayer_share_link_html(prayer, lang, bot_username)
@@ -92,19 +66,6 @@ def _build_card_text(prayer: dict, lang: str, bot_username: str) -> str:
         parts.append(share)
     parts.append("")
     parts.append(t("pray.repentance.teaser", lang))
-    return "\n".join(parts)
-
-
-def _build_random_text(prayer: dict, lang: str, bot_username: str) -> str:
-    """Карточка случайной молитвы с собственным заголовком и share-ссылкой."""
-    parts = [t("pray.title", lang), ""]
-    parts.extend(_prayer_card_block(prayer, lang, t("pray.random_card_title", lang)))
-    share = prayer_share_link_html(
-        prayer, lang, bot_username, header=t("pray.share_header_generic", lang)
-    )
-    if share:
-        parts.append("")
-        parts.append(share)
     return "\n".join(parts)
 
 
@@ -122,7 +83,7 @@ def _build_after_amen_text(
     чтобы не дублировать их в основной карточке.
     """
     parts = [t("pray.year_headline", lang), ""]
-    parts.extend(_prayer_card_block(prayer, lang, _daily_header(lang)))
+    parts.extend(prayer_card_block(prayer, lang, _daily_header(lang)))
     share = prayer_share_link_html(prayer, lang, bot_username)
     if share:
         parts.append("")
@@ -143,7 +104,7 @@ def _build_after_amen_text(
 async def _send_prayer_extras(message, counter_result: PrayerCounterResult, lang: str) -> None:
     """Отдельное сообщение после «Аминь»: онбординг / веха / день роста.
 
-    Зеркало handlers.verse._send_counter_extras для молитвы. Что показать решает
+    Зеркало services.counter_display.send_counter_extras для молитвы. Что показать решает
     общий билдер build_prayer_extra. Онбординг гейтится на is_first_time:
     у молитвы единственное место touch() и оно всегда зовёт эту функцию,
     поэтому отдельного флага не нужно (после сброса счётчика онбординг
@@ -271,7 +232,7 @@ async def show_random_prayer(callback: CallbackQuery):
     is_fav = await PrayerFavoriteService.is_favorite(callback.from_user.id, prayer["id"])
 
     await callback.message.edit_text(
-        _build_random_text(prayer, lang, bot_username),
+        random_prayer_text(prayer, lang, bot_username),
         reply_markup=pray_random_keyboard(lang, prayer["id"], is_fav),
         disable_web_page_preview=True,
     )

@@ -5,6 +5,7 @@ from aiogram.types import CallbackQuery
 from services.user_service import UserService
 from services.bible_service import BibleService
 from services.counter_service import CounterService
+from services.counter_display import send_counter_extras
 from services.i18n import t
 from keyboards.read import (
     testament_keyboard,
@@ -133,8 +134,7 @@ async def show_chapters(callback: CallbackQuery):
     await callback.answer()
 
     # Дополнительные сообщения (онбординг, вехи)
-    from handlers.verse import _send_counter_extras
-    await _send_counter_extras(callback.message, callback.from_user.id, counter_result, lang)
+    await send_counter_extras(callback.message, callback.from_user.id, counter_result, lang)
 
 
 # ============ Экран 4: Текст главы ============

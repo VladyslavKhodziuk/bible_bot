@@ -11,6 +11,7 @@ from config import ADMIN_IDS, FEEDBACK_CHAT_IDS
 from services.user_service import UserService
 from services.feedback_service import FeedbackService, KIND_IDEA, KIND_BUG, KIND_REVIEW, KIND_QUESTION
 from services.i18n import t
+from services.cabinet_text import cabinet_text
 from keyboards.feedback import cancel_keyboard, after_idea_keyboard, after_review_keyboard
 
 logger = logging.getLogger(__name__)
@@ -75,11 +76,9 @@ async def cancel_feedback(callback: CallbackQuery, state: FSMContext):
     user = await UserService.get(callback.from_user.id)
     lang = user.lang if user else DEFAULT_LANG
 
-    # Импортируем напрямую — чтобы не было циклических зависимостей
-    from handlers.cabinet import _build_cabinet_text
     from keyboards.cabinet import cabinet_keyboard
 
-    text = await _build_cabinet_text(user, lang)
+    text = await cabinet_text(user, lang)
 
     await callback.message.edit_text(
         text,

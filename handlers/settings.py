@@ -4,7 +4,8 @@ from aiogram.types import CallbackQuery, Message
 
 from services.user_service import UserService
 from services.i18n import t
-from services.timezones import is_valid, label as tz_label
+from services.settings_text import settings_text
+from services.timezones import is_valid
 from keyboards.notifications import timezone_picker_keyboard
 from keyboards.reply import main_reply_keyboard
 from keyboards.settings import (
@@ -13,27 +14,6 @@ from keyboards.settings import (
 )
 
 router = Router()
-def _build_settings_text(user, lang: str) -> str:
-    """Текст главного экрана настроек."""
-    language_name = t(f"settings.language_names.{lang}", lang)
-
-    if user.notifications_enabled:
-        notif_status = t("settings.notifications_on", lang, time=user.notification_time)
-    else:
-        notif_status = t("settings.notifications_off", lang)
-
-    lines = [
-        t("settings.title", lang),
-        t("settings.subtitle", lang),
-        "",
-        t("settings.current_language", lang, language=language_name),
-        t("settings.notifications", lang, status=notif_status),
-        t("settings.timezone", lang, timezone=tz_label(user.timezone, lang)),
-        "",
-        t("settings.feedback_section", lang),
-    ]
-
-    return "\n".join(lines)
 
 
 @router.callback_query(F.data == "settings")
@@ -43,7 +23,7 @@ async def open_settings_from_menu(callback: CallbackQuery):
     lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
-        _build_settings_text(user, lang),
+        settings_text(user, lang),
         reply_markup=settings_keyboard(user, lang)
     )
     await callback.answer()
@@ -127,6 +107,6 @@ async def set_timezone(callback: CallbackQuery):
         show_alert=False,
     )
     await callback.message.edit_text(
-        _build_settings_text(user, lang),
+        settings_text(user, lang),
         reply_markup=settings_keyboard(user, lang),
     )

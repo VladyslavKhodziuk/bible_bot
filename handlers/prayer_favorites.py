@@ -6,6 +6,7 @@ from aiogram.types import CallbackQuery
 
 from services.user_service import UserService
 from services.share import prayer_share_link_html
+from services.prayer_text import prayer_card_block, random_prayer_text
 from services.bot_meta import get_bot_username
 from services.prayer_service import PrayerService
 from services.prayer_favorite_service import PrayerFavoriteService
@@ -96,10 +97,8 @@ async def view_favorite(callback: CallbackQuery):
 
 def _build_favorite_text(prayer: dict, lang: str, bot_username: str) -> str:
     """Карточка сохранённой молитвы (заголовок «Сохранённая молитва» + share)."""
-    from handlers.pray import _prayer_card_block
-
     parts = [t("pray.title", lang), ""]
-    parts.extend(_prayer_card_block(prayer, lang, t("pray.fav_card_title", lang)))
+    parts.extend(prayer_card_block(prayer, lang, t("pray.fav_card_title", lang)))
     share = prayer_share_link_html(
         prayer, lang, bot_username, t("pray.share_header_generic", lang)
     )
@@ -175,7 +174,6 @@ async def _refresh_source_screen(callback: CallbackQuery, return_to: str, prayer
         await render_topic_prayer(callback, topic_id)
     elif return_to == "rnd":
         # Перерисуем ту же случайную молитву по id (повторный pray:random дал бы новую)
-        from handlers.pray import _build_random_text
         from keyboards.pray import pray_random_keyboard
 
         user = await UserService.get(callback.from_user.id)
@@ -189,7 +187,7 @@ async def _refresh_source_screen(callback: CallbackQuery, return_to: str, prayer
         bot_username = await get_bot_username(callback.bot)
         is_fav = await PrayerFavoriteService.is_favorite(callback.from_user.id, prayer_id)
         await callback.message.edit_text(
-            _build_random_text(prayer, lang, bot_username),
+            random_prayer_text(prayer, lang, bot_username),
             reply_markup=pray_random_keyboard(lang, prayer_id, is_fav),
             disable_web_page_preview=True,
         )
