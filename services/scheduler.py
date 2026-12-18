@@ -1,4 +1,5 @@
 """Планировщик уведомлений: стих дня + план чтения."""
+import asyncio
 import html
 import logging
 from datetime import datetime
@@ -6,7 +7,9 @@ from datetime import datetime
 import psutil
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramNetworkError, TelegramServerError, TelegramRetryAfter
+from aiogram.exceptions import (
+    TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter, TelegramServerError,
+)
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select, or_
@@ -26,6 +29,7 @@ from services.ai_pastor_service import AIPastorService
 from services.timezones import local_hhmm, local_today
 from services.i18n import t
 from services.share import prayer_share_link_html
+from services.user_service import UserService
 from config import (
     REPORT_CHAT_ID, REPORT_TIME, ADMIN_IDS, MONTHLY_REPORT_DAY, CLEANUP_DAY,
     ALERT_MEM_THRESHOLD, ALERT_DISK_THRESHOLD,
@@ -40,6 +44,9 @@ _INFRA_TG_ERRORS = (TelegramNetworkError, TelegramServerError, TelegramRetryAfte
 # Сколько дней простоя в плане до мягкого напоминания в ежедневном пуше.
 _PLAN_NUDGE_AFTER_DAYS = 3
 
+# Идущие рассылки. Ссылки держим, иначе asyncio может собрать задачу сборщиком мусора.
+_deliveries: set[asyncio.Task] = set()
+
 
 async def _alert_if_infra(exc: Exception, context: str) -> None:
     """Шлёт алерт, только если сбой отправки относится к инфраструктуре."""
@@ -49,6 +56,35 @@ async def _alert_if_infra(exc: Exception, context: str) -> None:
             title="Сбой отправки в Telegram",
             detail=f"{context}: {type(exc).__name__}: {exc}",
         )
+
+
+async def _unsubscribe(tg_id: int) -> None:
+    """Выключить все пуши юзеру, который заблокировал бота или удалил аккаунт."""
+    await UserService.set_notifications(tg_id, enabled=False)
+    await UserService.set_prayer_notifications(tg_id, enabled=False)
+    await PlanService.toggle_notification(tg_id, False)
+
+
+async def _deliver(bot: Bot, tg_id: int, kind: str, context: str, **kwargs) -> None:
+    """Отправить пуш: один повтор при RetryAfter, отписка при блокировке бота."""
+    try:
+        try:
+            await bot.send_message(chat_id=tg_id, parse_mode="HTML", **kwargs)
+        except TelegramRetryAfter as e:
+            await asyncio.sleep(e.retry_after)
+            await bot.send_message(chat_id=tg_id, parse_mode="HTML", **kwargs)
+    except TelegramForbiddenError as e:
+        logger.info(f"{context}: юзер {tg_id} недоступен ({e}), отключаем пуши")
+        AnalyticsService.record(tg_id, kind, "error")
+        await _unsubscribe(tg_id)
+        return
+    except Exception as e:
+        logger.warning(f"{context}: не удалось отправить юзеру {tg_id}: {e}")
+        AnalyticsService.record(tg_id, kind, "error")
+        await _alert_if_infra(e, context)
+        return
+    logger.info(f"{context}: отправлено юзеру {tg_id}")
+    AnalyticsService.record(tg_id, kind, "notif")
 
 
 # ============ Отправка стиха дня ============
@@ -107,19 +143,10 @@ async def _send_verse_to_user(bot: Bot, user: User) -> None:
     )
     builder.adjust(1)
 
-    try:
-        await bot.send_message(
-            chat_id=user.tg_id,
-            text=text,
-            reply_markup=builder.as_markup(),
-            parse_mode="HTML",
-        )
-        logger.info(f"Стих дня отправлен юзеру {user.tg_id}")
-        AnalyticsService.record(user.tg_id, "notif_verse", "notif")
-    except Exception as e:
-        logger.warning(f"Не удалось отправить стих дня юзеру {user.tg_id}: {e}")
-        AnalyticsService.record(user.tg_id, "notif_verse", "error")
-        await _alert_if_infra(e, "рассылка стиха дня")
+    await _deliver(
+        bot, user.tg_id, "notif_verse", "рассылка стиха дня",
+        text=text, reply_markup=builder.as_markup(),
+    )
 
 
 # ============ Отправка молитвы дня ============
@@ -180,20 +207,10 @@ async def _send_prayer_to_user(bot: Bot, user: User) -> None:
     )
     builder.adjust(1)
 
-    try:
-        await bot.send_message(
-            chat_id=user.tg_id,
-            text=text_body,
-            reply_markup=builder.as_markup(),
-            parse_mode="HTML",
-            disable_web_page_preview=True,
-        )
-        logger.info(f"Молитва дня отправлена юзеру {user.tg_id}")
-        AnalyticsService.record(user.tg_id, "notif_prayer", "notif")
-    except Exception as e:
-        logger.warning(f"Не удалось отправить молитву дня юзеру {user.tg_id}: {e}")
-        AnalyticsService.record(user.tg_id, "notif_prayer", "error")
-        await _alert_if_infra(e, "рассылка молитвы дня")
+    await _deliver(
+        bot, user.tg_id, "notif_prayer", "рассылка молитвы дня",
+        text=text_body, reply_markup=builder.as_markup(), disable_web_page_preview=True,
+    )
 
 
 # ============ Отправка плана чтения ============
@@ -247,22 +264,11 @@ async def _send_plan_to_user(bot: Bot, user: User, progress: PlanProgress) -> No
     )
     builder.adjust(1)
 
-    try:
-        await bot.send_message(
-            chat_id=user.tg_id,
-            text=text,
-            reply_markup=builder.as_markup(),
-            parse_mode="HTML",
-        )
-        logger.info(
-            f"План отправлен юзеру {user.tg_id} "
-            f"(план: {progress.plan_id}, день: {progress.current_day})"
-        )
-        AnalyticsService.record(user.tg_id, "notif_plan", "notif")
-    except Exception as e:
-        logger.warning(f"Не удалось отправить план юзеру {user.tg_id}: {e}")
-        AnalyticsService.record(user.tg_id, "notif_plan", "error")
-        await _alert_if_infra(e, "рассылка плана чтения")
+    await _deliver(
+        bot, user.tg_id, "notif_plan",
+        f"рассылка плана {progress.plan_id}, день {progress.current_day}",
+        text=text, reply_markup=builder.as_markup(),
+    )
 
 
 # ============ Health-check ресурсов ============
@@ -328,12 +334,6 @@ async def send_daily_verses(bot: Bot):
             )).scalars().all()
             verse_users.extend(rows)
 
-    for user in verse_users:
-        try:
-            await _send_verse_to_user(bot, user)
-        except Exception as e:
-            logger.warning(f"Ошибка стиха дня для {user.tg_id}: {e}")
-
     # === 2. План чтения (по часовому поясу пользователя) ===
     plan_rows = []
     async with async_session() as session:
@@ -368,12 +368,6 @@ async def send_daily_verses(bot: Bot):
             )).all()
             plan_rows.extend(rows)
 
-    for progress, user in plan_rows:
-        try:
-            await _send_plan_to_user(bot, user, progress)
-        except Exception as e:
-            logger.warning(f"Ошибка плана для {user.tg_id}: {e}")
-
     # === 3. Молитва дня (по часовому поясу пользователя) ===
     prayer_users = []
     async with async_session() as session:
@@ -400,11 +394,12 @@ async def send_daily_verses(bot: Bot):
             )).scalars().all()
             prayer_users.extend(rows)
 
-    for user in prayer_users:
-        try:
-            await _send_prayer_to_user(bot, user)
-        except Exception as e:
-            logger.warning(f"Ошибка молитвы дня для {user.tg_id}: {e}")
+    # Отправка — фоновой задачей: тик длиной в секунды не срывает следующий,
+    # даже если рассылка на тысячи юзеров идёт дольше минуты.
+    if verse_users or plan_rows or prayer_users:
+        task = asyncio.create_task(_send_all(bot, verse_users, plan_rows, prayer_users))
+        _deliveries.add(task)
+        task.add_done_callback(_deliveries.discard)
 
     # === 4. Аналитика: сбрасываем буфер событий в БД ===
     await AnalyticsService.flush()
@@ -423,6 +418,25 @@ async def send_daily_verses(bot: Bot):
         # Приватность: чистим старые тексты AI-запросов. После отчётов, чтобы
         # месячный отчёт успел учесть запросы до их удаления.
         await AIPastorService.cleanup_old_requests()
+
+
+async def _send_all(bot: Bot, verse_users, plan_rows, prayer_users) -> None:
+    """Разослать собранные тиком пуши; ошибка одного юзера не останавливает остальных."""
+    for user in verse_users:
+        try:
+            await _send_verse_to_user(bot, user)
+        except Exception as e:
+            logger.warning(f"Ошибка стиха дня для {user.tg_id}: {e}")
+    for progress, user in plan_rows:
+        try:
+            await _send_plan_to_user(bot, user, progress)
+        except Exception as e:
+            logger.warning(f"Ошибка плана для {user.tg_id}: {e}")
+    for user in prayer_users:
+        try:
+            await _send_prayer_to_user(bot, user)
+        except Exception as e:
+            logger.warning(f"Ошибка молитвы дня для {user.tg_id}: {e}")
 
 
 # ============ Отчёты активности ============
@@ -467,6 +481,8 @@ def setup_scheduler(bot: Bot) -> AsyncIOScheduler:
         trigger="cron",
         minute="*",  # каждую минуту
         args=[bot],
+        # Тик, запущенный с опозданием (занятый event loop), ещё в своей минуте.
+        misfire_grace_time=30,
     )
     scheduler.start()
     logger.info("Планировщик запущен (каждую минуту)")
