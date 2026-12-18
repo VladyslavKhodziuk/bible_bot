@@ -4,6 +4,8 @@
 как будто команды нет.
 """
 
+from urllib.parse import urlparse
+
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
@@ -22,10 +24,12 @@ def is_admin(message: Message) -> bool:
 
 @router.message(Command("app"), is_admin)
 async def cmd_app(message: Message) -> None:
-    if not WEBAPP_URL.startswith("https://"):
+    url = WEBAPP_URL.strip()
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
         await message.answer(_NOT_CONFIGURED)
         return
     kb = InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text=_OPEN, web_app=WebAppInfo(url=WEBAPP_URL))]]
+        inline_keyboard=[[InlineKeyboardButton(text=_OPEN, web_app=WebAppInfo(url=url))]]
     )
     await message.answer(_OPEN, reply_markup=kb)

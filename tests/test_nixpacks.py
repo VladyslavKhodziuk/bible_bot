@@ -10,3 +10,7 @@ def test_nixpacks_toml_builds_frontend_and_starts_bot():
     build = " ".join(cfg["phases"]["build"]["cmds"])
     assert "pnpm install --frozen-lockfile" in build and "pnpm build" in build
     assert cfg["start"]["cmd"] == "python main.py"
+
+
+def test_frozen_lockfile_exists():
+    assert (ROOT / "webapp" / "pnpm-lock.yaml").is_file()

@@ -177,22 +177,31 @@ python scripts/anonymize_db.py bot-2026-12-18.db bot-anon.db
 
 ## A6.2. Подключение Mini App (делает владелец вручную)
 
+> **Сначала сделай бэкап и снимок** (A6.1 шаги 1-2: `.backup` и
+> `verify_data.py snapshot`) — **до** любых изменений в Variables: смена
+> переменной (`WEBAPP_URL`) перезапускает/передеплоит сервис.
+
 1. **Домен.** Railway → сервис → Settings → Networking → **Generate Domain**
    (порт — `$PORT`, Railway подставляет его сам; процесс слушает его).
-2. **`WEBAPP_URL`.** Variables → `WEBAPP_URL=https://<сгенерированный-домен>`
-   (только https, без завершающего `/`). Сервис перезапустится.
+2. **`WEBAPP_URL`** (только после бэкапа и снимка). Variables →
+   `WEBAPP_URL=https://<сгенерированный-домен>` (только https, без
+   завершающего `/`). Сервис перезапустится.
 3. **@BotFather.** `/newapp` (или Bot Settings → Configure Mini App / Menu
    Button) → выбрать прод-бота → URL = `WEBAPP_URL`; превью 640×360
    (`botfather-preview.png`), если уже готово, иначе позже.
 4. **Порядок выкатки:** бэкап + `verify_data.py snapshot` (A6.1) → мёрдж в
    `main` → Railway собирает → в логах `Uvicorn running` и `Persistence OK` →
    `verify_data.py compare` → код выхода `0`.
-5. **Проверка с телефона админа:** `/app` → кнопка «Открыть Bible Way» →
+5. **Проверка без Telegram** (если `webapp/dist` не собрался, API молча
+   работает без фронтенда, поэтому одного `/api/health` мало):
+   - `curl -s https://<домен>/api/health` → `{"status":"ok"}`;
+   - `curl -s https://<домен>/` → HTML, содержит `<div id="root"`;
+   - `curl -s -o /dev/null -w "%{http_code}" https://<домен>/api/nope` → `404`,
+     а тело (`curl -s https://<домен>/api/nope`) — JSON, не HTML.
+6. **Проверка с телефона админа:** `/app` → кнопка «Открыть Bible Way» →
    приложение открывается, имя и язык верные, 5 вкладок переключаются, тёмная
    тема работает. `/app` отвечает только `ADMIN_IDS`; остальным — как будто
    команды нет.
-6. Проверка без Telegram: `curl https://<домен>/api/health` →
-   `{"status":"ok"}`.
 
 ## A6.5. Что делать, если бот стартовал с пустой БД
 
