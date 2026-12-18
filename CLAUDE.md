@@ -8,7 +8,7 @@ Multilingual Telegram Bible bot ("Bible Way") built on **aiogram 3.13** with asy
 
 ## Mini App migration (in progress)
 
-The bot is being moved to a Telegram Mini App (FastAPI in this process + React in `webapp/`), stage by stage. Start every new session by reading `HANDOFF.md` (state, decisions, pitfalls, next step), then the plan in `docs/superpowers/plans/`. One stage = one session; each stage gets its own detailed plan written from the real code after the previous stage is merged. Executors and task reviewers run on Sonnet, the final whole-branch review on Opus 5.5. Never touch the real `bot.db`, never run `main.py` with a fake token, never push or merge without the owner's yes.
+The bot is being moved to a Telegram Mini App (FastAPI in this process + React in `webapp/`), stage by stage. Start every new session by reading `HANDOFF.md` (state, decisions, pitfalls, next step), then the plan in `docs/superpowers/plans/`. One stage = one session; each stage gets its own detailed plan written from the real code after the previous stage is merged. Executors and task reviewers run on Sonnet, the final whole-branch review on Opus 5.5. Model per stage: stages 1, 2, 5 plan and build on Sonnet; stages 3, 4 (DB schema, scheduler/push, counters) are planned on Opus; stages 6, 7, 8 (AI/privacy, audit, switch-over) run on Opus; the final review is always Opus. Switch to Opus mid-stage for DB schema/migrations, auth/permissions, pushes/timezones/counters, deploy/data operations, or after 3 stuck fix rounds. Full table: `HANDOFF.md`. Never touch the real `bot.db`, never run `main.py` with a fake token, never push or merge without the owner's yes.
 
 ## Commands
 
