@@ -102,19 +102,3 @@ class CounterService:
             if user:
                 user.streak_explained = True
                 await session.commit()
-
-    @staticmethod
-    async def get_stats(tg_id: int) -> dict | None:
-        """Получить статистику юзера для экрана 'Моя статистика'."""
-        async with async_session() as session:
-            user_row = await session.execute(
-                select(User).where(User.tg_id == tg_id)
-            )
-            user = user_row.scalar_one_or_none()
-            if not user:
-                return None
-            return {
-                "count": user.current_streak,
-                "last_activity_date": user.last_activity_date,
-                "explained": user.streak_explained,
-            }
