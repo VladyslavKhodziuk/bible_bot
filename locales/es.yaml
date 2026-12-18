@@ -244,6 +244,22 @@ reply:
   support: "❤️ Apoyar el proyecto"
   intro: "👇 Los botones de abajo siempre están a mano — abre el menú, lee las preguntas frecuentes o apoya el proyecto cuando quieras."
 
+app:
+  tabs:
+    home: "Inicio"
+    bible: "Biblia"
+    plans: "Planes"
+    prayers: "Oraciones"
+    profile: "Perfil"
+  greeting:
+    morning: "Buenos días"
+    day: "Buenas tardes"
+    evening: "Buenas noches"
+    night: "Buenas noches"
+  error:
+    generic: "Algo salió mal. Inténtalo de nuevo."
+    offline: "Sin conexión. Revisa tu internet."
+
 faq:
   title: |-
     ❓ <b>Preguntas frecuentes</b>

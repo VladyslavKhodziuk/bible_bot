@@ -37,7 +37,10 @@
 2. Railway соберёт по **Nixpacks** (Python определится по `requirements.txt`).
    Версия Python берётся из `.python-version` (3.12). Start-команда
    (`python main.py`) и restart-policy заданы в `railway.json` — трогать в UI
-   не нужно.
+   не нужно. `nixpacks.toml` добавляет Node 22 + pnpm и на этапе сборки делает
+   `cd webapp && pnpm install --frozen-lockfile && pnpm build` — получается
+   `webapp/dist`, который раздаёт тот же процесс (Mini App). Сервис по-прежнему
+   один, Volume и `BOT_DATA_DIR` не меняются.
 
 > Первый билд **упадёт/закрашится** — это нормально: ещё нет переменных
 > окружения (`BOT_TOKEN`/`GEMINI_API_KEY` обязательны, без них `config.py`
@@ -83,6 +86,9 @@ TZ=Europe/Madrid
 # Админы/поддержка
 ADMIN_IDS=<твой tg id[,ещё]>
 DEFAULT_TZ=Europe/Madrid
+
+# Mini App (после A6.2; пока пусто — /app скажет, что WEBAPP_URL не задан)
+WEBAPP_URL=
 
 # Опционально — фидбек-группы (можно позже; пусто → фидбек в ЛС админам)
 FEEDBACK_REVIEW_CHAT_ID=
@@ -135,6 +141,77 @@ git push origin main
 `drop_pending_updates=True` уже стоит в `main.py` — пара секунд простоя на
 редеплое не приведёт к лавине накопившихся апдейтов. Зависимости
 переустанавливаются автоматически, если менялся `requirements.txt`.
+
+## A6.1. Перед каждым деплоем Mini App
+
+Любой деплой этапа Mini App проходит через сверку данных: после него ни один
+счётчик не должен уменьшиться. Скрипты работают на стандартном `sqlite3`,
+зависимостей не требуют. Выполняется в Railway Shell (**⋮ → Open Shell**):
+
+```bash
+# 1. WAL-safe бэкап (рядом с базой, на Volume)
+sqlite3 /data/bot.db ".backup /data/backup-$(date +%F).db"
+# если в образе нет CLI sqlite3 — то же через Python (Connection.backup, тоже WAL-safe):
+python -c "import sqlite3,datetime as d;s=sqlite3.connect('file:/data/bot.db?mode=ro',uri=True);t=sqlite3.connect(f'/data/backup-{d.date.today()}.db');s.backup(t);t.close();s.close()"
+
+# 2. Снимок счётчиков ДО деплоя
+python scripts/verify_data.py snapshot /data/bot.db /data/before.json
+
+# 3. Деплой (git push origin main) и дождаться старта бота
+
+# 4. Сверка ПОСЛЕ деплоя (рост допустим; users, донаты, отзывы, счётчики и общее число планов
+#    не должны уменьшиться вовсе; закладки/избранное/статусы планов — не более
+#    чем на 10%, их пользователи вправе удалять и завершать)
+python scripts/verify_data.py compare /data/before.json /data/bot.db
+```
+
+Код выхода `compare`: `0` — данные целы; `1` — расхождение (список выведен).
+При `1`: откат на прошлый деплой (A7: **Deployments → Redeploy**) и
+восстановление бэкапа, как в A6.5 п. 4. Не продолжай следующие шаги, пока
+`compare` не вернёт `0`.
+
+Копия для локальной отладки без личных данных (имена и тексты заменяются,
+исходный файл не меняется):
+
+```bash
+python scripts/anonymize_db.py bot-2026-12-18.db bot-anon.db
+```
+
+## A6.2. Подключение Mini App (делает владелец вручную)
+
+> **Сначала сделай бэкап и снимок** (A6.1 шаги 1-2: `.backup` и
+> `verify_data.py snapshot`) — **до** любых изменений в Variables: смена
+> переменной (`WEBAPP_URL`) перезапускает/передеплоит сервис.
+
+1. **Домен.** Railway → сервис → Settings → Networking → **Generate Domain**
+   (порт — `$PORT`, Railway подставляет его сам; процесс слушает его).
+2. **`WEBAPP_URL`** (только после бэкапа и снимка). Variables →
+   `WEBAPP_URL=https://<сгенерированный-домен>` (только https, без
+   завершающего `/`). Сервис перезапустится.
+3. **BotFather.** Регистрация Mini App в @BotFather (`/newapp`, Menu Button)
+   — шаг Stage 8 (публичный запуск); до тех пор приложение открывается только
+   через `/app` для `ADMIN_IDS` (inline-кнопка `web_app` регистрации не требует).
+   Сейчас ничего в BotFather не меняй: кнопка меню показала бы вход всем.
+4. **Порядок выкатки:** бэкап + `verify_data.py snapshot` (A6.1) → мёрдж в
+   `main` → Railway собирает → в логах `Uvicorn running` и `Persistence OK` →
+   `verify_data.py compare` → код выхода `0`.
+5. **Проверка без Telegram** (если `webapp/dist` не собрался, API молча
+   работает без фронтенда, поэтому одного `/api/health` мало):
+   - `curl -s https://<домен>/api/health` → `{"status":"ok"}`;
+   - `curl -s https://<домен>/` → HTML, содержит `<div id="root"`;
+   - `curl -s -o /dev/null -w "%{http_code}" https://<домен>/api/nope` → `404`,
+     а тело (`curl -s https://<домен>/api/nope`) — JSON, не HTML.
+6. **Проверка с телефона админа:** `/app` → кнопка «Открыть Bible Way» →
+   приложение открывается, имя и язык верные, 5 вкладок переключаются, тёмная
+   тема работает. `/app` отвечает только `ADMIN_IDS`; остальным — как будто
+   команды нет.
+
+### Stage 8 reminder
+
+API-пользователи (открыли Mini App до `/start`) не получают онбординг и
+reply-клавиатуру, а первый пуш им может упасть с `TelegramForbiddenError`,
+который навсегда выключает все пуши (`services/scheduler.py` ~75,
+`handlers/start.py` ~52) — это нужно решить до публичного запуска.
 
 ## A6.5. Что делать, если бот стартовал с пустой БД
 

@@ -16,3 +16,16 @@ scripts/_cache/
 # Ad-hoc backups (e.g. from scripts/clean_bible_brackets.py)
 data/bibles/*.bak
 
+
+# Test/quality tooling caches
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Mini App frontend
+webapp/node_modules
+webapp/dist
+webapp/playwright-report
+webapp/test-results

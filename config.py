@@ -77,7 +77,7 @@ DONATE_STAR_PRESETS = [
     (1000, 20),
 ]
 DONATE_STARS_MIN = 1
-DONATE_STARS_MAX = 2500 # ограничение Telegram на один платёж
+DONATE_STARS_MAX = 2500  # ограничение Telegram на один платёж
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 if not GEMINI_API_KEY:
@@ -121,3 +121,13 @@ ALERT_COOLDOWN_SEC = int(os.getenv("ALERT_COOLDOWN_SEC", "300"))
 # Пороги health-check (в процентах). При превышении — алерт.
 ALERT_MEM_THRESHOLD = float(os.getenv("ALERT_MEM_THRESHOLD", "90"))
 ALERT_DISK_THRESHOLD = float(os.getenv("ALERT_DISK_THRESHOLD", "90"))
+
+# Максимальный возраст auth_date в initData Mini App (секунды).
+INIT_DATA_MAX_AGE = int(os.getenv("INIT_DATA_MAX_AGE", "86400"))
+
+# ── Mini App / API в процессе бота ───────────────────────
+# Railway отдаёт порт в $PORT. WEBAPP_URL — публичный https-адрес Mini App.
+API_PORT = int(os.getenv("PORT", "8080"))
+WEBAPP_URL = os.getenv("WEBAPP_URL", "")
+# Собранный фронтенд (npm run build); если папки нет, API работает без статики.
+WEBAPP_DIST = Path(__file__).parent / "webapp" / "dist"

@@ -1,0 +1,11 @@
+# Один сервис Railway: Python (бот + API) и сборка фронтенда Mini App в webapp/dist.
+# "..." — оставить пакеты и шаги, которые Nixpacks определяет сам (Python по requirements.txt).
+
+[phases.setup]
+nixPkgs = ["...", "nodejs_22", "pnpm_10"]
+
+[phases.build]
+cmds = ["cd webapp && pnpm install --frozen-lockfile && pnpm build"]
+
+[start]
+cmd = "python main.py"

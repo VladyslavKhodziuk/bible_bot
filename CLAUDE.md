@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Multilingual Telegram Bible bot ("Bible Way") built on **aiogram 3.13** with async **SQLAlchemy 2.0 + aiosqlite**. Supports 4 UI languages (ru/en/es/uk) and 7 Bible translations. Features: chapter reading, search, topics, bookmarks, reading plans with notifications, prayer of the day, prayer favorites, dual "days-with-the-Word" counters (reading + prayer — only grow, never reset), per-user timezones, Telegram Stars donations, a notifications hub, an FAQ + "ask the author" flow, an AI Pastor backed by Gemini, and an in-process analytics/alerting stack.
 
+## Mini App migration (in progress)
+
+The bot is being moved to a Telegram Mini App (FastAPI in this process + React in `webapp/`), stage by stage. Start every new session by reading `HANDOFF.md` (state, decisions, pitfalls, next step), then the plan in `docs/superpowers/plans/`. One stage = one session; each stage gets its own detailed plan written from the real code after the previous stage is merged. Executors and task reviewers run on Sonnet, the final whole-branch review on Opus 5.5. Model per stage: stages 1, 2, 5 plan and build on Sonnet; stages 3, 4 (DB schema, scheduler/push, counters) are planned on Opus; stages 6, 7, 8 (AI/privacy, audit, switch-over) run on Opus; the final review is always Opus. Switch to Opus mid-stage for DB schema/migrations, auth/permissions, pushes/timezones/counters, deploy/data operations, or after 3 stuck fix rounds. Full table: `HANDOFF.md`. Never touch the real `bot.db`, never run `main.py` with a fake token, never push or merge without the owner's yes.
+
 ## Commands
 
 ```powershell
@@ -14,14 +18,27 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# Run the bot (long-poll, blocks)
+# Run the bot (long-poll, blocks) — also serves the Mini App API on $PORT (default 8080)
 python main.py
+curl localhost:8080/api/health   # {"status":"ok"}
 ```
+
+### E2E (Mini App, Playwright)
+
+```bash
+cd webapp
+pnpm exec playwright install --only-shell chromium   # once, downloads the browser
+pnpm build && pnpm e2e                               # light + dark projects, 375x812
+```
+
+Playwright starts `scripts/e2e_server.py` itself (SPA from `webapp/dist` + API on `127.0.0.1:8090`, temporary DB, test token, no Telegram/scheduler) using `venv/bin/python`. The Telegram mock lives in `webapp/e2e/fixtures.ts`.
 
 Env vars (loaded by `config.py` via `python-dotenv`):
 - `BOT_TOKEN` — Telegram bot token (**required**, raises on missing).
 - `GEMINI_API_KEY` — Google Gemini key for AI Pastor (**required**, raises on missing).
 - `ADMIN_IDS` — comma-separated tg IDs for feedback notifications and admin alerts (optional).
+- `PORT` — port of the FastAPI server that runs inside the bot process (default `8080`; Railway sets it).
+- `WEBAPP_URL` — public https URL of the Mini App (default empty). `/app` (admins only, `handlers/app_entry.py`) shows the `web_app` button only for an `https://` value, otherwise tells the admin it is unset.
 - `DEFAULT_TZ` — IANA zone used for new users / unknown-zone fallback (default `Europe/Madrid`).
 - `FEEDBACK_REVIEW_CHAT_ID` / `FEEDBACK_BUG_CHAT_ID` / `FEEDBACK_IDEA_CHAT_ID` — group chats per feedback kind; missing → falls back to ADMIN_IDS DM.
 - `DONATE_MONOBANK_URL` / `DONATE_MONOBANK_CARD` / `DONATE_REVOLUT_URL` / `DONATE_PAYPAL_URL` / `DONATE_CRYPTO_URL` / `DONATE_BIZUM_PHONE` — external donation links/numbers; a button only renders if its env var is set.
@@ -31,7 +48,16 @@ Env vars (loaded by `config.py` via `python-dotenv`):
 - `ALERT_COOLDOWN_SEC` (default 300) / `ALERT_MEM_THRESHOLD` / `ALERT_DISK_THRESHOLD` — alert dedup window and resource thresholds.
 - `AI_REQUEST_RETENTION_DAYS` (default 90) — AI request texts are purged after this many days (privacy). Keep ≥ 45 so monthly reports stay accurate.
 
-No tests, lint config, or build system are present. `bot.db` (SQLite) is auto-created on first run by `init_db()`.
+Tests and checks (CI: `.github/workflows/ci.yml`, jobs `python` / `web` / `e2e`):
+
+```bash
+venv/bin/python -m pytest -q --cov --cov-fail-under=90      # coverage gate: api/* and services/errors.py
+venv/bin/ruff check api services/errors.py tests            # ruff is enforced only on new paths; legacy code is not clean yet
+venv/bin/mypy api services/errors.py                        # strict only for these; list them explicitly
+cd webapp && pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm build
+```
+
+E2E in CI sets `E2E_PYTHON` (interpreter for `scripts/e2e_server.py`; default `../venv/bin/python`). `bot.db` (SQLite) is auto-created on first run by `init_db()`.
 
 ## Architecture
 
@@ -44,13 +70,14 @@ No tests, lint config, or build system are present. `bot.db` (SQLite) is auto-cr
 6. `set_bot_commands(bot)` and `bot_meta.prewarm(bot)` run best-effort (network blips at boot don't block startup).
 7. Every handler module's `router` is `include_router()`ed on a single `Dispatcher`. **Order matters** (see below).
 8. `setup_scheduler(bot)` starts an `AsyncIOScheduler` cron job that ticks every minute (see Scheduler below).
-9. `dp.start_polling(bot, drop_pending_updates=True)` — pending updates are dropped on (re)start so the bot doesn't replay a stale backlog.
-10. On shutdown: scheduler stops, `AnalyticsService.flush()` writes any buffered hour aggregate, then `bot.session.close()`.
+9. `build_server(create_app(...))` (`api/server.py`) builds the uvicorn server for the Mini App API. It is created only here — after `init_db`, migrations, `.load()`, `AlertService.init` and `verify_persistence()`, and only if that returns `PersistenceStatus.OK`. `verify_persistence` never raises; on the sentinel case "was N>0 users, now 0" it alerts admins and returns `EMPTY_AFTER_DATA`: the bot keeps running as before, but the API server is not built or started (critical log line). API requests share the bot's per-user throttle bucket (`api/middleware.py`, `AnalyticsService.allow`). Static files come from `webapp/dist` if that folder exists (`api/static.py`: `/assets/*` immutable, any other non-`/api` GET → file or `index.html`; unknown `/api/*` and wrong methods return JSON `{"error": ...}`, never the SPA). Types contract: after changing API schemas run `venv/bin/python scripts/export_openapi.py > webapp/openapi.json` and `pnpm gen:api` in `webapp/`; `tests/api/test_openapi_contract.py` fails on drift.
+10. `dp.start_polling(bot, drop_pending_updates=True)` and `server.serve()` run as two tasks in the same loop; whichever exits first stops the other (`server.should_exit`, `dp.stop_polling()`). uvicorn's own signal handlers are disabled — Ctrl+C is handled by `asyncio.run`. Pending updates are dropped on (re)start so the bot doesn't replay a stale backlog.
+11. On shutdown: scheduler stops, `AnalyticsService.flush()` writes any buffered hour aggregate, then `bot.session.close()`.
 
 **Router order** in `main.py` (top to bottom):
 - `reply_menu` — **first**. The persistent reply-keyboard buttons ("Main menu / Settings / FAQ / Support") arrive as plain text; matching them with an exact-label filter here lets them work as a global FSM-escape even when feedback/donate are awaiting input.
 - `feedback`, `donate` — own FSM states that intercept text input; must come before plain-text catch-alls.
-- `start`, `menu`, `help`, `settings`, `read`, `verse`, `topics`, `pray`, `prayer_notifications`, `prayer_favorites`, `bookmarks`, `notifications`, `cabinet`, `search`, `plan`, `ai_pastor` — normal feature routers.
+- `start`, `menu`, `help`, `settings`, `read`, `verse`, `topics`, `pray`, `prayer_notifications`, `prayer_favorites`, `bookmarks`, `notifications`, `cabinet`, `search`, `plan`, `ai_pastor`, `app_entry` (`/app`, admin-only filter; non-admins fall through) — normal feature routers.
 - `chatid` — **before** `freetext`, so forwarded messages (`F.forward_origin`) reach the chat-id reveal before the catch-all.
 - `freetext` — **last**. Catches all unhandled text and runs the soft escalation prompt (see "Freetext catch-all").
 
@@ -89,6 +116,7 @@ There's no Alembic. Two paths:
 
 The bot is designed to run as **exactly one process** (one Railway replica). Running two copies breaks it silently:
 - **Scheduler** — each process runs its own APScheduler tick, so every user gets the daily verse, plan push and prayer **twice**, and reports are sent twice.
+- **API server** — uvicorn runs inside the same process and loop as polling and shares all the in-memory state below (throttling, analytics buffer, alert dedup, per-update caches). It must not become a second process or a separate worker.
 - **Polling** — two `start_polling` loops on one token fight over updates (Telegram returns `Conflict`).
 - **State kept in process memory**, not in the DB: FSM states (`Dispatcher()` uses the default `MemoryStorage` — feedback/donate input is lost on restart), throttling and the hour's analytics buffer (`AnalyticsService`), alert dedup (`AlertService._last_sent`), freetext strikes (`handlers/freetext._strikes`), the per-update user cache.
 - **SQLite** — `bot.db` is a local file; a second host would have its own database.
@@ -132,3 +160,7 @@ Scaling out would need: a shared FSM storage (e.g. Redis), throttling/analytics/
 **Per-update user cache (`services/user_service.py`).** `AnalyticsMiddleware` calls `UserService.start_update_cache()` at the start of every update, so handlers may call `UserService.get(tg_id)` freely — only the first call per update hits the DB. Outside an update (scheduler) there is no cache. **Any code that writes to `User` must call `UserService.forget(tg_id)`** (all `UserService.set_*`, `create`, `CounterService.touch`/`mark_explained`, `PrayerCounterService.touch` already do), or a later `get` in the same update returns stale data. When a user row is missing, fall back to `DEFAULT_LANG` and `BibleService.get_translation_for_lang(lang)`, never a hardcoded language.
 
 **User language vs translation.** `User.lang` is the **UI** language (one of 4); `User.translation` is the **Bible** translation code (one of 7, e.g. `ru_synodal`). These are independent — a Ukrainian-UI user may read the KJV. `BibleService.get_translation_for_lang()` picks a sensible default when first creating a user.
+
+### Deploy build (Railway)
+
+`nixpacks.toml` adds Node 22 + pnpm to the Python build and runs `cd webapp && pnpm install --frozen-lockfile && pnpm build`, so one service serves both the bot and `webapp/dist`; start is still `python main.py`, Volume/`BOT_DATA_DIR` unchanged. Manual owner steps (domain, `WEBAPP_URL`, @BotFather) are in `DEPLOY.md` A6.2. New API endpoint → tests + `export_openapi.py` + `pnpm gen:api`.

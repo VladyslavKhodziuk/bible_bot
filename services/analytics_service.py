@@ -30,9 +30,9 @@ from config import THROTTLE_MAX_EVENTS, THROTTLE_WINDOW_SEC, MONTHLY_REPORT_DAY
 logger = logging.getLogger(__name__)
 
 # Успешные действия юзера (для счётчика категорий и активных юзеров).
-USER_KINDS = {"message", "callback"}
+USER_KINDS = {"message", "callback", "api"}
 # Входящая нагрузка (для пика запросов в минуту).
-INBOUND_KINDS = {"message", "callback", "throttled"}
+INBOUND_KINDS = {"message", "callback", "throttled", "api"}
 
 # Префикс callback-data → понятная категория действия.
 _CALLBACK_CATEGORY = {
