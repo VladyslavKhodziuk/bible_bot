@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from api.auth import Unauthorized
 from api.routers import health
 from api.schemas import ErrorOut
 from services.errors import Conflict, Forbidden, LimitExceeded, NotFound
@@ -34,6 +35,10 @@ async def _conflict(_: Request, __: Exception) -> JSONResponse:
     return _error(409, "conflict")
 
 
+async def _unauthorized(_: Request, __: Exception) -> JSONResponse:
+    return _error(401, "unauthorized")
+
+
 async def _validation(_: Request, __: Exception) -> JSONResponse:
     return _error(422, "validation")
 
@@ -50,6 +55,7 @@ def create_app(*, static_dir: Path | None = None) -> FastAPI:
     app.add_exception_handler(Forbidden, _forbidden)
     app.add_exception_handler(LimitExceeded, _limit_exceeded)
     app.add_exception_handler(Conflict, _conflict)
+    app.add_exception_handler(Unauthorized, _unauthorized)
     app.add_exception_handler(RequestValidationError, _validation)
     app.add_exception_handler(Exception, _internal)
     app.include_router(health.router, prefix="/api")

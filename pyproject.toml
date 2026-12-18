@@ -21,6 +21,12 @@ ignore_missing_imports = true
 module = ["api", "api.*", "services.errors"]
 strict = true
 
+# Старый нетипизированный код, который импортирует api/: его ошибки не блокируют.
+# Явно переданные файлы (services/errors.py) проверяются всегда.
+[[tool.mypy.overrides]]
+module = ["config", "database", "models", "services.*"]
+follow_imports = "silent"
+
 [tool.coverage.run]
 source = ["api", "services"]
 
