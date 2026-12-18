@@ -493,7 +493,7 @@ async def test_i18n_unknown_lang_falls_back_to_uk(client):
   - `src/api/me.ts`: `export function useMe(): UseQueryResult<MeOut>`.
   - `src/i18n/useT.ts`: `export function useT(): (key: string, vars?: Record<string, string | number>) => string` — подстановка `{name}`; отсутствующий ключ → `[key]`.
   - Маршруты: `/` (Home), `/bible`, `/plans`, `/prayers`, `/profile`; `TabBar` с 5 вкладками, иконки — `lucide-react`.
-  - `tokens.css`: фирменные токены из прототипа (акцент — тёмно-зелёный, тёплый фон карточек, радиусы, отступы, шрифт), поверх переменных `--tg-theme-*`; тёмная тема через `themeParams`.
+  - `tokens.css`: фирменные токены по палитре владельца `#231942 #5E548E #9F86C0 #BE95C4 #E0B1CB` и раскладке прототипа (акцент — `#5E548E`, мягкие сиреневые карточки, радиусы, отступы, шрифт), поверх переменных `--tg-theme-*`; тёмная тема через `themeParams`.
 
 - [ ] **Step 1: Установить npm** — в системе есть Node 22, но нет npm: `corepack enable && corepack prepare pnpm@latest --activate` (используем pnpm) или поставить npm пакетом дистрибутива. Проверка: `pnpm --version`.
 - [ ] **Step 2: Скаффолдинг** — `pnpm create vite webapp --template react-ts`; зависимости: `@telegram-apps/sdk-react`, `@tanstack/react-query`, `react-router-dom`, `lucide-react`; dev: `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `msw`, `eslint`, `typescript-eslint`, `prettier`. В `vite.config.ts` — прокси `/api` → `http://localhost:8080` для `pnpm dev`.
