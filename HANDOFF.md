@@ -139,4 +139,4 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 
 > Прочитай CLAUDE.md и HANDOFF.md, перескажи, что понял, и предложи первый шаг. Код пока не трогай.
 
-3. Дальше по процессу: superpowers:writing-plans → подробный план этапа 1 по реальному коду (`docs/superpowers/plans/…-stage-1-bible.md`), затем subagent-driven-development, каждый этап — своя сессия. Первый вопрос к владельцу на этапе 1: как показывать главы/переводы и поиск на экране «Библия» (по прототипу).
+3. **Дизайн этапа 1 уже согласован и одобрен владельцем** (2026-12-18): `docs/superpowers/specs/2026-12-18-mini-app-stage-1-bible-design.md`. Обсуждать экран заново не нужно. После мёрджа PR #18: superpowers:writing-plans → подробный план этапа 1 по этому дизайну и реальному коду (`docs/superpowers/plans/…-stage-1-bible.md`), затем subagent-driven-development. Схему (`chapter_reads`, `reading_positions`, `bookmarks.translation`, миграция) в плане и ревью — на Opus. Лимит закладок поднят до 200 (и в боте) — решение владельца.
