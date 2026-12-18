@@ -85,6 +85,16 @@ There's no Alembic. Two paths:
 - `busy_timeout=5000` — wait up to 5s for a contested write instead of erroring with "database is locked".
 - `synchronous=NORMAL` — WAL-safe and significantly faster than `FULL`.
 
+### Single process only
+
+The bot is designed to run as **exactly one process** (one Railway replica). Running two copies breaks it silently:
+- **Scheduler** — each process runs its own APScheduler tick, so every user gets the daily verse, plan push and prayer **twice**, and reports are sent twice.
+- **Polling** — two `start_polling` loops on one token fight over updates (Telegram returns `Conflict`).
+- **State kept in process memory**, not in the DB: FSM states (`Dispatcher()` uses the default `MemoryStorage` — feedback/donate input is lost on restart), throttling and the hour's analytics buffer (`AnalyticsService`), alert dedup (`AlertService._last_sent`), freetext strikes (`handlers/freetext._strikes`), the per-update user cache.
+- **SQLite** — `bot.db` is a local file; a second host would have its own database.
+
+Scaling out would need: a shared FSM storage (e.g. Redis), throttling/analytics/alert state moved to shared storage, the scheduler running in one place only, and a server database instead of SQLite. Don't add new cross-update state to module/class globals without noting it here.
+
 ### Key cross-cutting patterns
 
 **Bible data model.** `BibleService` keeps every translation as `list[Book]` where `Book.chapters = list[list[str]]` (chapters → verses). Books are aligned across translations purely by **list index**, mapped to abbreviations through `_book_order` from `books.yaml`. Never look up by name across translations; always go via `abbrev` → `get_book_index`.
