@@ -1,4 +1,5 @@
 import logging
+import time
 import urllib.parse
 from typing import Annotated
 
@@ -145,3 +146,15 @@ async def test_failure_does_not_log_secrets(
     caplog.set_level(logging.DEBUG)
     await client.get("/api/_whoami", headers={"Authorization": "tma user=SECRETPAYLOAD&hash=x"})
     assert "SECRETPAYLOAD" not in caplog.text
+
+
+async def test_init_data_with_signature_field_is_accepted(client: httpx.AsyncClient) -> None:
+    # Реальный initData Telegram (с 2025) содержит поле signature — оно входит в data_check_string.
+    raw = make_init_data(
+        bot_token=TEST_BOT_TOKEN,
+        user=USER,
+        auth_date=int(time.time()),
+        extra={"signature": "AbCd-real-world_shape"},
+    )
+    r = await client.get("/api/me", headers={"Authorization": f"tma {raw}"})
+    assert r.status_code == 200

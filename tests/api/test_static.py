@@ -1,0 +1,115 @@
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import httpx
+import pytest
+
+from api.app import create_app
+
+INDEX = "<html>INDEX</html>"
+SECRET = "TOP-SECRET-OUTSIDE"
+
+
+@pytest.fixture
+def dist(tmp_path: Path) -> Path:
+    root = tmp_path / "outer"
+    d = root / "dist"
+    (d / "assets").mkdir(parents=True)
+    (d / "index.html").write_text(INDEX)
+    (d / "assets" / "app-abc.js").write_text("console.log(1)")
+    (d / "favicon.svg").write_text("<svg/>")
+    (root / "secret.txt").write_text(SECRET)
+    return d
+
+
+@pytest.fixture
+async def static_client(dist: Path) -> AsyncIterator[httpx.AsyncClient]:
+    transport = httpx.ASGITransport(app=create_app(static_dir=dist), raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+
+
+async def test_spa_fallback(static_client: httpx.AsyncClient) -> None:
+    for path in ("/", "/plans", "/read/gen/1"):
+        r = await static_client.get(path)
+        assert r.status_code == 200
+        assert r.text == INDEX
+        assert r.headers["cache-control"] == "no-cache"
+
+
+async def test_unknown_api_is_json_404(static_client: httpx.AsyncClient) -> None:
+    r = await static_client.get("/api/nope")
+    assert r.status_code == 404
+    assert r.json() == {"error": "not_found"}
+
+
+async def test_wrong_method_on_api_is_json_405(static_client: httpx.AsyncClient) -> None:
+    r = await static_client.post("/api/health")
+    assert r.status_code == 405
+    assert r.json() == {"error": "method_not_allowed"}
+
+
+async def test_post_unknown_api_is_json_404(static_client: httpx.AsyncClient) -> None:
+    r = await static_client.post("/api/nope")
+    assert r.status_code == 404
+    assert r.json()["error"] == "not_found"
+
+
+async def test_api_root_is_json_404(static_client: httpx.AsyncClient) -> None:
+    r = await static_client.get("/api")
+    assert r.status_code == 404
+    assert r.json()["error"] == "not_found"
+
+
+async def test_assets_are_immutable(static_client: httpx.AsyncClient) -> None:
+    r = await static_client.get("/assets/app-abc.js")
+    assert r.status_code == 200
+    assert r.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
+async def test_missing_asset_is_404_not_index(static_client: httpx.AsyncClient) -> None:
+    r = await static_client.get("/assets/missing.js")
+    assert r.status_code == 404
+    assert INDEX not in r.text
+
+
+async def test_root_file_is_served_no_cache(static_client: httpx.AsyncClient) -> None:
+    r = await static_client.get("/favicon.svg")
+    assert r.status_code == 200
+    assert r.text == "<svg/>"
+    assert r.headers["cache-control"] == "no-cache"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/..%2fsecret.txt",
+        "/..%2f..%2fetc%2fpasswd",
+        "/%2e%2e/secret.txt",
+        "/../secret.txt",
+        "/assets/..%2f..%2fsecret.txt",
+        "/assets/../../secret.txt",
+    ],
+)
+async def test_path_traversal_never_leaks(static_client: httpx.AsyncClient, path: str) -> None:
+    r = await static_client.get(path)
+    assert SECRET not in r.text
+    assert "root:" not in r.text
+    assert r.status_code in (200, 404)
+    if r.status_code == 200:
+        assert r.text == INDEX
+
+
+async def test_without_static_dir_unknown_is_json_404() -> None:
+    transport = httpx.ASGITransport(app=create_app(), raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        r = await c.get("/plans")
+    assert r.status_code == 404
+    assert r.json() == {"error": "not_found"}
+
+
+async def test_static_dir_not_a_directory_is_ignored(tmp_path: Path) -> None:
+    transport = httpx.ASGITransport(app=create_app(static_dir=tmp_path / "nope"))
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        r = await c.get("/plans")
+    assert r.status_code == 404
