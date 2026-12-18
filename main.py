@@ -11,7 +11,7 @@ from aiogram.types import BotCommand
 from api.app import create_app
 from api.server import build_server
 from config import API_PORT, BOT_TOKEN, DATA_DIR, WEBAPP_DIST
-from database import init_db, run_migrations, verify_persistence
+from database import PersistenceStatus, init_db, run_migrations, verify_persistence
 from handlers import start, menu, settings, read, verse, topics, pray, prayer_notifications, prayer_favorites, bookmarks, notifications, cabinet, feedback, search, plan, donate, ai_pastor, app_entry, chatid, freetext, reply_menu
 from handlers import help as help_cmd
 from services.plan_service import PlanService
@@ -69,7 +69,7 @@ async def main():
 
     # Сверка с прошлым стартом: алерт в админ-чат, если БД пуста после рестарта
     # (Volume отвалился). Вызываем после AlertService.init, чтобы алерт ушёл.
-    await verify_persistence()
+    persistence = await verify_persistence()
 
     # Аналитика + throttling: один middleware видит каждое обновление
     dp.update.outer_middleware(AnalyticsMiddleware())
@@ -118,20 +118,33 @@ async def main():
     logger.info("Планировщик запущен")
 
     # API стартует только здесь — после init_db, миграций, load() и
-    # verify_persistence: если что-то выше упало, сервер не поднимется.
-    server = build_server(create_app(static_dir=WEBAPP_DIST if WEBAPP_DIST.is_dir() else None), port=API_PORT)
+    # verify_persistence, и только если проверка вернула OK. При «было N юзеров,
+    # стало 0» бот работает как раньше (алерт уже ушёл), а API не поднимается.
+    server = None
+    if persistence is PersistenceStatus.OK:
+        server = build_server(
+            create_app(static_dir=WEBAPP_DIST if WEBAPP_DIST.is_dir() else None), port=API_PORT
+        )
+    else:
+        logger.critical(
+            "Mini App API НЕ запущен: БД пуста после непустого sentinel (%s). "
+            "Бот продолжает работу; проверь Volume.",
+            persistence.value,
+        )
 
     logger.info("Бот запускается...")
     # drop_pending_updates: после простоя/рестарта отбрасываем накопившуюся
     # очередь апдейтов, чтобы бот не «оживал» пачкой устаревших нажатий.
     polling = asyncio.create_task(dp.start_polling(bot, drop_pending_updates=True))
-    serving = asyncio.create_task(server.serve())
-    tasks = {polling, serving}
+    tasks = {polling}
+    if server is not None:
+        tasks.add(asyncio.create_task(server.serve()))
     try:
         # Падение или выход любой из двух половин останавливает другую.
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     finally:
-        server.should_exit = True
+        if server is not None:
+            server.should_exit = True
         with suppress(RuntimeError):  # polling мог уже не работать
             await dp.stop_polling()
         results = await asyncio.gather(*tasks, return_exceptions=True)

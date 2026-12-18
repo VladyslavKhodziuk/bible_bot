@@ -1,10 +1,13 @@
 import asyncio
+import json
+from pathlib import Path
 from collections.abc import Callable
 from typing import Any
 
 import httpx
 import pytest
 
+import database
 import main
 from api.app import create_app
 from api.server import build_server
@@ -99,14 +102,28 @@ class _FakeScheduler:
 
 
 def _patch_main(
-    monkeypatch: pytest.MonkeyPatch, rec: _Recorder, *, persistence_error: Exception | None = None
+    monkeypatch: pytest.MonkeyPatch,
+    rec: _Recorder,
+    tmp_path: Path,
+    *,
+    sentinel_users: int | None = None,
 ) -> _FakeServer:
+    """verify_persistence настоящий, на временном sentinel и пустой тестовой БД."""
+    sentinel = tmp_path / "persistence_sentinel.json"
+    if sentinel_users is not None:
+        sentinel.write_text(json.dumps({"last_user_count": sentinel_users, "boot_count": 3}))
+    monkeypatch.setattr(database, "_PERSISTENCE_SENTINEL", sentinel)
+    monkeypatch.setattr(main.AlertService, "alert_error", rec.coro("alert_error"))
+    real_verify = database.verify_persistence
+
+    async def verify() -> database.PersistenceStatus:
+        rec.calls.append("verify_persistence")
+        return await real_verify()
+
     server = _FakeServer(rec)
     for name in ("init_db", "run_migrations", "set_bot_commands"):
         monkeypatch.setattr(main, name, rec.coro(name))
-    monkeypatch.setattr(
-        main, "verify_persistence", rec.coro("verify_persistence", raises=persistence_error)
-    )
+    monkeypatch.setattr(main, "verify_persistence", verify)
     monkeypatch.setattr(main.bot_meta, "prewarm", rec.coro("prewarm"))
     monkeypatch.setattr(main.AnalyticsService, "flush", rec.coro("flush"))
     for svc in ("BibleService", "TopicService", "PlanService", "PrayerService"):
@@ -119,9 +136,11 @@ def _patch_main(
     return server
 
 
-async def test_api_starts_only_after_startup_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_api_starts_only_after_startup_checks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     rec = _Recorder()
-    server = _patch_main(monkeypatch, rec)
+    server = _patch_main(monkeypatch, rec, tmp_path)
 
     async def polling() -> None:
         while not server.should_exit:
@@ -150,21 +169,43 @@ async def test_api_starts_only_after_startup_checks(monkeypatch: pytest.MonkeyPa
         assert rec.calls.index(step) < serve_at, step
 
 
-async def test_server_never_starts_if_persistence_check_fails(
-    monkeypatch: pytest.MonkeyPatch,
+async def test_server_not_built_if_db_empty_after_nonzero_sentinel(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     rec = _Recorder()
-    _patch_main(monkeypatch, rec, persistence_error=RuntimeError("empty db"))
+    _patch_main(monkeypatch, rec, tmp_path, sentinel_users=5)
+    built: list[bool] = []
+    monkeypatch.setattr(main, "build_server", lambda *_a, **_k: built.append(True))
 
-    with pytest.raises(RuntimeError, match="empty db"):
-        await asyncio.wait_for(main.main(), timeout=5)
+    async def polling() -> None:
+        await asyncio.sleep(0.05)
 
+    monkeypatch.setattr(_FakeDispatcher, "polling", staticmethod(polling))
+    await asyncio.wait_for(main.main(), timeout=5)
+
+    assert built == []
     assert "serve" not in rec.calls
+    assert "alert_error" in rec.calls  # алерт верификатора сохранён
 
 
-async def test_polling_exit_stops_server(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_verify_persistence_status_values(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(main.AlertService, "alert_error", _Recorder().coro("alert"))
+    sentinel = tmp_path / "s.json"
+    monkeypatch.setattr(database, "_PERSISTENCE_SENTINEL", sentinel)
+    # первый старт, 0 юзеров — OK
+    assert await database.verify_persistence() is database.PersistenceStatus.OK
+    # N>0 в sentinel и пустая БД — EMPTY_AFTER_DATA, sentinel не затёрт
+    sentinel.write_text(json.dumps({"last_user_count": 7, "boot_count": 1}))
+    status = await database.verify_persistence()
+    assert status is database.PersistenceStatus.EMPTY_AFTER_DATA
+    assert json.loads(sentinel.read_text())["last_user_count"] == 7
+
+
+async def test_polling_exit_stops_server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     rec = _Recorder()
-    _patch_main(monkeypatch, rec)
+    _patch_main(monkeypatch, rec, tmp_path)
 
     async def polling() -> None:
         await asyncio.sleep(0.05)
@@ -175,9 +216,9 @@ async def test_polling_exit_stops_server(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "serve_stopped" in rec.calls
 
 
-async def test_server_exit_stops_polling(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_server_exit_stops_polling(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     rec = _Recorder()
-    server = _patch_main(monkeypatch, rec)
+    server = _patch_main(monkeypatch, rec, tmp_path)
     stopped = asyncio.Event()
 
     async def polling() -> None:

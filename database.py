@@ -1,4 +1,5 @@
 import json
+import enum
 import logging
 from datetime import datetime, timezone
 
@@ -126,7 +127,14 @@ def _write_persistence_sentinel(user_count: int, boot_count: int) -> None:
     )
 
 
-async def verify_persistence() -> None:
+class PersistenceStatus(enum.Enum):
+    """Итог verify_persistence: можно ли считать БД настоящей."""
+
+    OK = "ok"  # обычный путь (в т.ч. первый старт, 0→0, и сбой самой проверки)
+    EMPTY_AFTER_DATA = "empty_after_data"  # sentinel: было N>0 юзеров, сейчас 0
+
+
+async def verify_persistence() -> PersistenceStatus:
     """Сверка состояния БД с прошлым стартом. Алерт админам, если данные пропали.
 
     Идея: персистентность определяется тем, что sentinel-файл (на том же
@@ -140,6 +148,8 @@ async def verify_persistence() -> None:
 
     Вызывается из main.py после AlertService.init(bot) — чтобы alert умел
     отправиться. Никогда не бросает: ошибка проверки не должна валить старт.
+    Возвращает EMPTY_AFTER_DATA только при «было N>0, стало 0»; main.py в этом
+    случае не поднимает API (бот продолжает работать как раньше).
     """
     # Локальный импорт — иначе циклический (alert_service → config → database
     # на уровне модулей у нас нет, но конвенция как в scheduler.py).
@@ -151,7 +161,7 @@ async def verify_persistence() -> None:
             current_users = int(row.scalar() or 0)
     except Exception as e:
         logger.warning("verify_persistence: не смог посчитать users: %s", e)
-        return
+        return PersistenceStatus.OK
 
     prior = _read_persistence_sentinel()
     boot_count = (prior.get("boot_count", 0) if prior else 0) + 1
@@ -177,7 +187,7 @@ async def verify_persistence() -> None:
         # Sentinel НЕ перезаписываем — оставляем старый, чтобы повторный
         # рестарт с тем же симптомом не «забил» исходные значения нулями
         # и алерт можно было повторить (с учётом cooldown в AlertService).
-        return
+        return PersistenceStatus.EMPTY_AFTER_DATA
 
     # Обычный путь: всё ок, либо первый старт ever, либо легитимный 0→0.
     try:
@@ -188,3 +198,4 @@ async def verify_persistence() -> None:
         "Persistence OK: users=%d, boot=%d, DATA_DIR=%s",
         current_users, boot_count, DATA_DIR,
     )
+    return PersistenceStatus.OK
