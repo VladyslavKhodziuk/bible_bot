@@ -1,0 +1,57 @@
+import logging
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from api.routers import health
+from api.schemas import ErrorOut
+from services.errors import Conflict, Forbidden, LimitExceeded, NotFound
+
+logger = logging.getLogger(__name__)
+
+
+def _error(status: int, error: str, detail: str | None = None) -> JSONResponse:
+    body = ErrorOut(error=error, detail=detail)
+    return JSONResponse(status_code=status, content=body.model_dump(exclude_none=True))
+
+
+async def _not_found(_: Request, __: Exception) -> JSONResponse:
+    return _error(404, "not_found")
+
+
+async def _forbidden(_: Request, __: Exception) -> JSONResponse:
+    return _error(403, "forbidden")
+
+
+async def _limit_exceeded(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, LimitExceeded)
+    return _error(409, "limit_exceeded", str(exc.limit))
+
+
+async def _conflict(_: Request, __: Exception) -> JSONResponse:
+    return _error(409, "conflict")
+
+
+async def _validation(_: Request, __: Exception) -> JSONResponse:
+    return _error(422, "validation")
+
+
+async def _internal(request: Request, exc: Exception) -> JSONResponse:
+    # Трейсбек только в лог сервера; клиенту — ни деталей, ни данных пользователя.
+    logger.error("unhandled error on %s", request.url.path, exc_info=exc)
+    return _error(500, "internal")
+
+
+def create_app(*, static_dir: Path | None = None) -> FastAPI:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_exception_handler(NotFound, _not_found)
+    app.add_exception_handler(Forbidden, _forbidden)
+    app.add_exception_handler(LimitExceeded, _limit_exceeded)
+    app.add_exception_handler(Conflict, _conflict)
+    app.add_exception_handler(RequestValidationError, _validation)
+    app.add_exception_handler(Exception, _internal)
+    app.include_router(health.router, prefix="/api")
+    _ = static_dir  # раздача SPA — Task 9
+    return app
