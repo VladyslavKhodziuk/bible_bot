@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from sqlalchemy import BigInteger, String, Integer, DateTime, Date, Boolean, Text
+from sqlalchemy import BigInteger, String, Integer, DateTime, Date, Boolean, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
 from timeutils import utcnow
@@ -51,9 +51,44 @@ class Bookmark(Base):
     verse: Mapped[int] = mapped_column()
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Перевод, в котором поставлена закладка: номер стиха пересчитывается при
+    # открытии в другом переводе. NULL — старые закладки бота, без пересчёта.
+    translation: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     def __repr__(self) -> str:
         return f"<Bookmark user={self.user_id} ref={self.abbrev} {self.chapter}:{self.verse}>"
+
+
+class ChapterRead(Base):
+    """Отметка «глава открыта» в Mini App — для честного счёта прочитанных глав.
+
+    Одна строка на (юзер, книга, глава) независимо от перевода: повторное
+    открытие и другой перевод той же главы новую строку не дают.
+    """
+    __tablename__ = "chapter_reads"
+    __table_args__ = (
+        UniqueConstraint("user_id", "abbrev", "chapter", name="uq_chapter_reads_user_ref"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, index=True)  # tg_id юзера
+    abbrev: Mapped[str] = mapped_column(String(10))
+    chapter: Mapped[int] = mapped_column()
+    first_read_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ReadingPosition(Base):
+    """Где юзер остановился в Mini App — чтобы «Продолжить чтение» вело туда же. Одна на юзера."""
+    __tablename__ = "reading_positions"
+    __table_args__ = (UniqueConstraint("user_id", name="uq_reading_positions_user"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)  # tg_id юзера; индекс даёт unique-ограничение
+    abbrev: Mapped[str] = mapped_column(String(10))
+    chapter: Mapped[int] = mapped_column()
+    verse: Mapped[int] = mapped_column(default=1)
+    translation: Mapped[str] = mapped_column(String(20))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class PrayerFavorite(Base):

@@ -23,6 +23,8 @@ _METRICS: dict[str, tuple[str, str]] = {
     "feedback": ("feedback", "COUNT(*)"),
     "reading_days_sum": ("users", "COALESCE(SUM(current_streak), 0)"),
     "prayer_days_sum": ("users", "COALESCE(SUM(current_prayer_streak), 0)"),
+    "chapter_reads": ("chapter_reads", "COUNT(*)"),
+    "reading_positions": ("reading_positions", "COUNT(*)"),
 }
 
 
@@ -36,6 +38,8 @@ STRICT_METRICS = frozenset(
         "feedback",
         "reading_days_sum",
         "prayer_days_sum",
+        "chapter_reads",
+        "reading_positions",
     }
 )
 # Пользователи вправе удалять/завершать: допускается падение до 10% от прежнего.

@@ -41,7 +41,7 @@ async_session = async_sessionmaker(
 
 
 async def init_db():
-    from models import User, Bookmark, PrayerFavorite, Feedback, PlanProgress, AIRequest, AIConsent, Donation, ActivityHourly, FeedbackRelay  # noqa: F401
+    from models import User, Bookmark, PrayerFavorite, Feedback, PlanProgress, AIRequest, AIConsent, Donation, ActivityHourly, FeedbackRelay, ChapterRead, ReadingPosition  # noqa: F401
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
@@ -63,7 +63,7 @@ def _mark_migration(key: str) -> None:
         f.write(f"{key}\n")
 
 
-async def run_migrations():
+async def run_migrations() -> None:
     """Выполняет одноразовые SQL-миграции, которых нет в Base.metadata."""
     applied = _applied_migrations()
 
@@ -95,6 +95,17 @@ async def run_migrations():
             ))
         _mark_migration(key)
         logger.info("Миграция '%s' применена: индексы планировщика", key)
+
+    # 2026-12: перевод закладки (Mini App пересчитывает номер стиха между переводами).
+    # create_all колонку к старой таблице не добавит; старые строки остаются NULL — без бэкфилла.
+    key = "2026-12_bookmarks_translation"
+    if key not in applied:
+        async with engine.begin() as conn:
+            columns = {row[1] for row in (await conn.execute(text("PRAGMA table_info(bookmarks)"))).all()}
+            if "translation" not in columns:
+                await conn.execute(text("ALTER TABLE bookmarks ADD COLUMN translation VARCHAR(20)"))
+        _mark_migration(key)
+        logger.info("Миграция '%s' применена: колонка bookmarks.translation", key)
 
 
 # ── Persistence sentinel ────────────────────────────────────
