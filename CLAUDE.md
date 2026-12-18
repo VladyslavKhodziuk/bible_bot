@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Multilingual Telegram Bible bot ("Bible Way") built on **aiogram 3.13** with async **SQLAlchemy 2.0 + aiosqlite**. Supports 4 UI languages (ru/en/es/uk) and 7 Bible translations. Features: chapter reading, search, topics, bookmarks, reading plans with notifications, prayer of the day, prayer favorites, dual "days-with-the-Word" counters (reading + prayer — only grow, never reset), per-user timezones, Telegram Stars donations, a notifications hub, an FAQ + "ask the author" flow, an AI Pastor backed by Gemini, and an in-process analytics/alerting stack.
 
+## Mini App migration (in progress)
+
+The bot is being moved to a Telegram Mini App (FastAPI in this process + React in `webapp/`), stage by stage. Start every new session by reading `HANDOFF.md` (state, decisions, pitfalls, next step), then the plan in `docs/superpowers/plans/`. One stage = one session; each stage gets its own detailed plan written from the real code after the previous stage is merged. Executors and task reviewers run on Sonnet, the final whole-branch review on Opus 5.5. Never touch the real `bot.db`, never run `main.py` with a fake token, never push or merge without the owner's yes.
+
 ## Commands
 
 ```powershell
