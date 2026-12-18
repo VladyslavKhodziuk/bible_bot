@@ -63,9 +63,8 @@ export function signInitData(user: object, authDate: number): string {
   return new URLSearchParams({ ...fields, hash }).toString()
 }
 
-// Per-project user ids: the projects run in parallel against one server, and concurrent
-// first /api/me calls for the SAME new user race in UserService.get_or_create (500,
-// UNIQUE users.tg_id) - a production concern reported separately, not hidden here.
+// Per-project user ids: the projects run in parallel against one server, so each theme
+// gets its own user and the two projects never share (or overwrite) user state.
 const USER_IDS: Record<ThemeName, number> = { light: 42, dark: 43 }
 
 type Options = { themeName: ThemeName }

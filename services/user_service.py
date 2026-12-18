@@ -1,6 +1,7 @@
 from contextvars import ContextVar
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from database import async_session
 from models import User
@@ -95,13 +96,23 @@ class UserService:
             return user, False
         lang = resolve_user_lang(language_code)
         timezone = resolve_user_timezone(language_code)
-        user = await UserService.create(
-            tg_id=tg_id,
-            username=username,
-            first_name=first_name,
-            lang=lang,
-            timezone=timezone,
-        )
+        try:
+            user = await UserService.create(
+                tg_id=tg_id,
+                username=username,
+                first_name=first_name,
+                lang=lang,
+                timezone=timezone,
+            )
+        except IntegrityError:
+            # Параллельный запрос (первое открытие Mini App шлёт несколько запросов
+            # разом) успел создать юзера между нашим get и create. Не нашли — значит
+            # это какая-то другая проблема целостности, её не скрываем.
+            UserService.forget(tg_id)
+            existing = await UserService.get(tg_id)
+            if existing is None:
+                raise
+            return existing, False
         return user, True
 
     @staticmethod

@@ -1,5 +1,8 @@
+import asyncio
+
 import httpx
-from sqlalchemy import select
+import pytest
+from sqlalchemy import func, select
 
 from database import async_session
 from models import User
@@ -7,6 +10,7 @@ from services.bible_service import BibleService
 from services.timezones import resolve_user_timezone
 from services.user_service import UserService
 from tests.helpers.init_data import auth_header
+from tests.helpers.race import hold_first_gets
 
 
 async def test_me_creates_user_on_first_open(client: httpx.AsyncClient) -> None:
@@ -58,3 +62,16 @@ async def test_me_unknown_stored_lang_falls_back_to_default(client: httpx.AsyncC
 async def test_me_requires_auth(client: httpx.AsyncClient) -> None:
     r = await client.get("/api/me")
     assert r.status_code == 401
+
+
+async def test_me_parallel_first_open_all_succeed(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    n = 4
+    hold_first_gets(monkeypatch, n)
+    headers = auth_header(79, first_name="Race", language_code="uk")
+    responses = await asyncio.gather(*(client.get("/api/me", headers=headers) for _ in range(n)))
+    assert [r.status_code for r in responses] == [200] * n
+    async with async_session() as s:
+        count = await s.scalar(select(func.count()).select_from(User).where(User.tg_id == 79))
+    assert count == 1
