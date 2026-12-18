@@ -5,7 +5,10 @@
 """
 
 import asyncio
+import contextlib
 import os
+import shutil
+import signal
 import sys
 import tempfile
 from pathlib import Path
@@ -31,14 +34,27 @@ from database import engine, init_db, run_migrations  # noqa: E402
 
 
 async def main() -> None:
+    dist = ROOT / "webapp" / "dist"
+    if not (dist / "index.html").is_file():
+        raise SystemExit(f"Нет сборки фронта: {dist}. Сначала выполните `pnpm build` в webapp/.")
     db_path = Path(str(engine.url.database)).resolve()
     assert db_path.is_relative_to(DATA_DIR), f"e2e смотрит не во временную БД: {db_path}"
     await init_db()
     await run_migrations()
-    app = create_app(static_dir=ROOT / "webapp" / "dist")
+    app = create_app(static_dir=dist)
     config = uvicorn.Config(app, host="127.0.0.1", port=E2E_PORT, log_level="warning")
-    await uvicorn.Server(config).serve()
+    server = uvicorn.Server(config)
+    # Playwright останавливает сервер SIGTERM'ом: гасим его штатно, чтобы finally
+    # в __main__ удалил временную папку (свои обработчики сигналов uvicorn отключаем).
+    server.capture_signals = contextlib.nullcontext  # type: ignore[method-assign]
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, lambda: setattr(server, "should_exit", True))
+    await server.serve()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    finally:
+        shutil.rmtree(DATA_DIR, ignore_errors=True)

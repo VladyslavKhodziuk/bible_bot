@@ -44,7 +44,16 @@ Env vars (loaded by `config.py` via `python-dotenv`):
 - `ALERT_COOLDOWN_SEC` (default 300) / `ALERT_MEM_THRESHOLD` / `ALERT_DISK_THRESHOLD` — alert dedup window and resource thresholds.
 - `AI_REQUEST_RETENTION_DAYS` (default 90) — AI request texts are purged after this many days (privacy). Keep ≥ 45 so monthly reports stay accurate.
 
-No tests, lint config, or build system are present. `bot.db` (SQLite) is auto-created on first run by `init_db()`.
+Tests and checks (CI: `.github/workflows/ci.yml`, jobs `python` / `web` / `e2e`):
+
+```bash
+venv/bin/python -m pytest -q --cov --cov-fail-under=90      # coverage gate: api/* and services/errors.py
+venv/bin/ruff check api services/errors.py tests            # ruff is enforced only on new paths; legacy code is not clean yet
+venv/bin/mypy api services/errors.py                        # strict only for these; list them explicitly
+cd webapp && pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm build
+```
+
+E2E in CI sets `E2E_PYTHON` (interpreter for `scripts/e2e_server.py`; default `../venv/bin/python`). `bot.db` (SQLite) is auto-created on first run by `init_db()`.
 
 ## Architecture
 

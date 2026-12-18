@@ -1,7 +1,7 @@
 """Сверка данных до и после деплоя: ничего не должно уменьшиться или пропасть.
 
-    python scripts/verify_data.py snapshot <db> <out.json>
-    python scripts/verify_data.py compare <before.json> <db>   # exit 1 при расхождении
+python scripts/verify_data.py snapshot <db> <out.json>
+python scripts/verify_data.py compare <before.json> <db>   # exit 1 при расхождении
 """
 
 import json
@@ -27,14 +27,27 @@ _METRICS: dict[str, tuple[str, str]] = {
 
 
 # Строго: любое уменьшение или пропажа ключа = потеря данных.
-STRICT_METRICS = frozenset({
-    "users", "plans_total", "donations", "donations_stars_sum",
-    "feedback", "reading_days_sum", "prayer_days_sum",
-})
+STRICT_METRICS = frozenset(
+    {
+        "users",
+        "plans_total",
+        "donations",
+        "donations_stars_sum",
+        "feedback",
+        "reading_days_sum",
+        "prayer_days_sum",
+    }
+)
 # Пользователи вправе удалять/завершать: допускается падение до 10% от прежнего.
-TOLERANT_METRICS = frozenset({
-    "bookmarks", "prayer_favorites", "plans_active", "plans_completed", "plans_abandoned",
-})
+TOLERANT_METRICS = frozenset(
+    {
+        "bookmarks",
+        "prayer_favorites",
+        "plans_active",
+        "plans_completed",
+        "plans_abandoned",
+    }
+)
 TOLERANCE = 0.10
 
 

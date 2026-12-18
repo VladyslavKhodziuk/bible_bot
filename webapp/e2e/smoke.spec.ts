@@ -17,6 +17,7 @@ test('Mini App opens in Telegram theme and tabs work', async ({
   expect(rootBg).toBe(theme.bgColor)
   if (theme.name === 'dark') {
     const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    // #231942 — фирменный тёмный фон из дизайн-токенов, а не --tg-theme-bg-color.
     expect(bodyBg).toBe('rgb(35, 25, 66)')
   }
 
