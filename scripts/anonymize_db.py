@@ -3,6 +3,7 @@
     python scripts/anonymize_db.py <src> <dst>
 
 Исходная база не изменяется: сначала `.backup` в dst, правится только dst.
+После правок выполняется VACUUM, чтобы исходные значения не остались в файле.
 """
 
 import sqlite3
@@ -34,6 +35,8 @@ def anonymize(src: Path, dst: Path) -> None:
     finally:
         source.close()
     try:
+        # Без secure_delete старые значения остаются в свободных страницах файла.
+        target.execute("PRAGMA secure_delete = ON")
         rows = target.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         tables = {r[0] for r in rows}
         for table, cols in _NAME_COLUMNS.items():
@@ -45,6 +48,9 @@ def anonymize(src: Path, dst: Path) -> None:
                 sets = ", ".join(f"{c} = '{REDACTED}'" for c in cols)
                 target.execute(f"UPDATE {table} SET {sets}")  # noqa: S608
         target.commit()
+        # Уходим из WAL (иначе остаются -wal/-shm) и пересобираем файл без старых страниц.
+        target.execute("PRAGMA journal_mode = DELETE")
+        target.execute("VACUUM")
     finally:
         target.close()
 

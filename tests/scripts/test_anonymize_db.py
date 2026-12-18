@@ -54,3 +54,43 @@ def test_cli(tmp_db_with_data, tmp_path):
     )
     assert r.returncode == 0
     assert _rows(dst, "SELECT text FROM feedback") == [("[redacted]",)]
+
+
+def test_anonymized_file_has_no_original_bytes(tmp_path):
+    src = tmp_path / "pii.db"
+    con = sqlite3.connect(src)
+    con.executescript(
+        """
+        CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, first_name TEXT);
+        CREATE TABLE feedback (id INTEGER PRIMARY KEY, username TEXT, first_name TEXT, text TEXT);
+        CREATE TABLE ai_requests (id INTEGER PRIMARY KEY, request_text TEXT, response_text TEXT);
+        """
+    )
+    secrets = [
+        "zebulon_handle",
+        "Zebulonia-Firstname",
+        "call me +34 600 111 222 please",
+        "my confidential prayer about Quentin",
+        "answer mentioning Quentin",
+    ]
+    for i in range(1, 51):
+        con.execute("INSERT INTO users VALUES (?, ?, ?)", (i, secrets[0], secrets[1]))
+        con.execute(
+            "INSERT INTO feedback VALUES (?, ?, ?, ?)", (i, secrets[0], secrets[1], secrets[2])
+        )
+        con.execute("INSERT INTO ai_requests VALUES (?, ?, ?)", (i, secrets[3], secrets[4]))
+    con.commit()
+    con.close()
+    assert all(s.encode() in src.read_bytes() for s in secrets)
+
+    dst = tmp_path / "anon.db"
+    anonymize(src, dst)
+
+    assert _rows(dst, "SELECT COUNT(*) FROM feedback") == [(50,)]
+    assert _rows(dst, "SELECT COUNT(*) FROM users") == [(50,)]
+    raw = dst.read_bytes()
+    for secret in secrets:
+        assert secret.encode() not in raw, secret
+    for suffix in ("-wal", "-shm"):
+        side = Path(f"{dst}{suffix}")
+        assert not side.exists() or side.stat().st_size == 0
