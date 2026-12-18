@@ -23,3 +23,7 @@ class LimitExceeded(DomainError):
 
 class Conflict(DomainError):
     """Состояние не позволяет выполнить действие (например, повтор)."""
+
+
+class Throttled(DomainError):
+    """Слишком частые действия пользователя (троттлинг)."""
