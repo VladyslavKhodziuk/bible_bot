@@ -19,6 +19,7 @@ _NAME_COLUMNS = {
 }
 _TEXT_COLUMNS = {
     "feedback": ("text",),
+    "bookmarks": ("note",),
     "ai_requests": ("request_text", "response_text"),
 }
 

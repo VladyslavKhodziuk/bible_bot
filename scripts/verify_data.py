@@ -14,6 +14,7 @@ _METRICS: dict[str, tuple[str, str]] = {
     "users": ("users", "COUNT(*)"),
     "bookmarks": ("bookmarks", "COUNT(*)"),
     "prayer_favorites": ("prayer_favorites", "COUNT(*)"),
+    "plans_total": ("plan_progress", "COUNT(*)"),
     "plans_active": ("plan_progress", "COUNT(*) FILTER (WHERE status = 'active')"),
     "plans_completed": ("plan_progress", "COUNT(*) FILTER (WHERE status = 'completed')"),
     "plans_abandoned": ("plan_progress", "COUNT(*) FILTER (WHERE status = 'abandoned')"),
@@ -23,6 +24,18 @@ _METRICS: dict[str, tuple[str, str]] = {
     "reading_days_sum": ("users", "COALESCE(SUM(current_streak), 0)"),
     "prayer_days_sum": ("users", "COALESCE(SUM(current_prayer_streak), 0)"),
 }
+
+
+# Строго: любое уменьшение или пропажа ключа = потеря данных.
+STRICT_METRICS = frozenset({
+    "users", "plans_total", "donations", "donations_stars_sum",
+    "feedback", "reading_days_sum", "prayer_days_sum",
+})
+# Пользователи вправе удалять/завершать: допускается падение до 10% от прежнего.
+TOLERANT_METRICS = frozenset({
+    "bookmarks", "prayer_favorites", "plans_active", "plans_completed", "plans_abandoned",
+})
+TOLERANCE = 0.10
 
 
 def snapshot(db_path: Path) -> dict[str, int]:
@@ -40,13 +53,20 @@ def snapshot(db_path: Path) -> dict[str, int]:
 
 
 def compare(before: dict[str, int], after: dict[str, int]) -> list[str]:
-    """Расхождения: уменьшение значения или пропажа ключа. Рост не ошибка."""
+    """Расхождения. Рост не ошибка; пропажа ключа всегда ошибка.
+
+    STRICT_METRICS — любое уменьшение; TOLERANT_METRICS — падение больше чем на
+    TOLERANCE от прежнего значения (их пользователи могут уменьшать сами).
+    """
     problems = []
     for key, old in before.items():
         if key not in after:
             problems.append(f"{key}: отсутствует")
-        elif after[key] < old:
-            problems.append(f"{key}: {old} → {after[key]}")
+            continue
+        new = after[key]
+        limit = old * (1 - TOLERANCE) if key in TOLERANT_METRICS else old
+        if new < limit:
+            problems.append(f"{key}: {old} → {new}")
     return problems
 
 

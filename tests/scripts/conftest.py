@@ -20,7 +20,7 @@ def tmp_db_with_data(tmp_path: Path) -> Path:
                         current_streak=10, current_prayer_streak=3),
             models.User(tg_id=2, username="bob", first_name="Bob",
                         current_streak=7, current_prayer_streak=1),
-            models.Bookmark(user_id=1, abbrev="gen", chapter=1, verse=1),
+            models.Bookmark(user_id=1, abbrev="gen", chapter=1, verse=1, note="private note"),
             models.Bookmark(user_id=1, abbrev="gen", chapter=1, verse=2),
             models.Bookmark(user_id=2, abbrev="exo", chapter=2, verse=3),
             models.PlanProgress(user_id=1, plan_id="p1", status="active"),

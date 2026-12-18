@@ -15,6 +15,7 @@ def test_snapshot_counts(tmp_db_with_data):
     assert s["plans_active"] == 1 and s["plans_completed"] == 1 and s["plans_abandoned"] == 0
     assert s["donations"] == 2 and s["donations_stars_sum"] == 250
     assert s["reading_days_sum"] == 17 and s["prayer_days_sum"] == 4
+    assert s["plans_total"] == 2
     assert s["feedback"] == 1 and s["prayer_favorites"] == 0
 
 
@@ -37,6 +38,23 @@ def test_compare_allows_growth_but_flags_loss():
     assert compare(before, {"users": 11, "bookmarks": 5}) == []
     assert compare(before, {"users": 9, "bookmarks": 5}) == ["users: 10 → 9"]
     assert compare(before, {"users": 10}) == ["bookmarks: отсутствует"]
+
+
+def test_compare_tolerates_user_driven_drops():
+    before = {"plans_active": 20, "plans_completed": 10, "plans_total": 30}
+    after = {"plans_active": 19, "plans_completed": 11, "plans_total": 30}
+    assert compare(before, after) == []
+
+
+def test_compare_bookmarks_tolerance():
+    assert compare({"bookmarks": 100}, {"bookmarks": 95}) == []
+    assert compare({"bookmarks": 100}, {"bookmarks": 89}) == ["bookmarks: 100 → 89"]
+    assert compare({"bookmarks": 100}, {}) == ["bookmarks: отсутствует"]
+
+
+def test_compare_strict_metrics():
+    assert compare({"users": 10}, {"users": 9}) == ["users: 10 → 9"]
+    assert compare({"plans_total": 4}, {"plans_total": 3}) == ["plans_total: 4 → 3"]
 
 
 def _run(*args):

@@ -26,6 +26,7 @@ def test_anonymize_replaces_personal_fields(tmp_db_with_data, tmp_path):
     assert _rows(dst, "SELECT text FROM feedback") == [("[redacted]",)]
     ai = _rows(dst, "SELECT request_text, response_text FROM ai_requests")
     assert ai == [("[redacted]", "[redacted]")]
+    assert {r[0] for r in _rows(dst, "SELECT note FROM bookmarks")} == {"[redacted]"}
     # счётчики и id не меняются
     sql = "SELECT tg_id, current_streak, current_prayer_streak FROM users ORDER BY tg_id"
     counters = _rows(dst, sql)
