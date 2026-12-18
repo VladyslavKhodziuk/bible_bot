@@ -68,6 +68,29 @@ class BookmarkService:
             return result.scalar_one_or_none()
 
     @staticmethod
+    async def get_by_id(user_id: int, bookmark_id: int) -> Bookmark | None:
+        """Закладка по id, только если она принадлежит юзеру (иначе None)."""
+        async with async_session() as session:
+            result = await session.execute(
+                select(Bookmark).where(
+                    Bookmark.id == bookmark_id, Bookmark.user_id == user_id
+                )
+            )
+            return result.scalar_one_or_none()
+
+    @staticmethod
+    async def remove_by_id(user_id: int, bookmark_id: int) -> bool:
+        """Удалить закладку по id, только свою. Вернёт True, если что-то удалили."""
+        async with async_session() as session:
+            result = await session.execute(
+                delete(Bookmark).where(
+                    Bookmark.id == bookmark_id, Bookmark.user_id == user_id
+                )
+            )
+            await session.commit()
+            return result.rowcount > 0
+
+    @staticmethod
     async def is_bookmarked(
         user_id: int, abbrev: str, chapter: int, verse: int
     ) -> bool:
