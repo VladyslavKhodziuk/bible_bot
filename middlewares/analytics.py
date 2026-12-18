@@ -17,6 +17,7 @@ from aiogram.types import Update
 
 from services.analytics_service import AnalyticsService
 from services.alert_service import AlertService
+from services.user_service import UserService
 from handlers.freetext import reset_strikes
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,8 @@ class AnalyticsMiddleware(BaseMiddleware):
         event: Update,
         data: dict[str, Any],
     ) -> Any:
+        # Свежий кэш юзеров на этот апдейт: UserService.get ходит в БД один раз.
+        UserService.start_update_cache()
         message = event.message
         callback = event.callback_query
 

@@ -119,4 +119,6 @@ There's no Alembic. Two paths:
 
 **i18n contract.** All user-facing strings go through `t()`. The 4 locale files must stay in sync — if you add a key in `ru.yaml`, add it to `en.yaml`, `es.yaml`, `uk.yaml` too, or users on other languages will see `[key.path]`. Format placeholders use Python `str.format` syntax (`{name}`, `{count}`). `DEFAULT_LANG` is `uk`.
 
+**Per-update user cache (`services/user_service.py`).** `AnalyticsMiddleware` calls `UserService.start_update_cache()` at the start of every update, so handlers may call `UserService.get(tg_id)` freely — only the first call per update hits the DB. Outside an update (scheduler) there is no cache. **Any code that writes to `User` must call `UserService.forget(tg_id)`** (all `UserService.set_*`, `create`, `CounterService.touch`/`mark_explained`, `PrayerCounterService.touch` already do), or a later `get` in the same update returns stale data. When a user row is missing, fall back to `DEFAULT_LANG` and `BibleService.get_translation_for_lang(lang)`, never a hardcoded language.
+
 **User language vs translation.** `User.lang` is the **UI** language (one of 4); `User.translation` is the **Bible** translation code (one of 7, e.g. `ru_synodal`). These are independent — a Ukrainian-UI user may read the KJV. `BibleService.get_translation_for_lang()` picks a sensible default when first creating a user.

@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
 from sqlalchemy import select
@@ -34,7 +35,7 @@ async def show_bookmarks_page(callback: CallbackQuery):
 
 async def _show_bookmarks_page(callback: CallbackQuery, page: int):
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     total = await BookmarkService.count_for_user(callback.from_user.id)
 
@@ -67,8 +68,8 @@ async def _show_bookmarks_page(callback: CallbackQuery, page: int):
 async def view_bookmark(callback: CallbackQuery):
     """Просмотр одной закладки: текст стиха + кнопки."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     bookmark_id = int(callback.data.split(":")[2])
 
@@ -105,7 +106,7 @@ async def view_bookmark(callback: CallbackQuery):
 async def delete_bookmark(callback: CallbackQuery):
     """Удалить закладку по id."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     bookmark_id = int(callback.data.split(":")[2])
 
@@ -135,7 +136,7 @@ async def toggle_add_bookmark(callback: CallbackQuery):
     return_to = parts[5] if len(parts) > 5 else "menu"
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     result = await BookmarkService.add(callback.from_user.id, abbrev, chapter, verse)
     if result is None:
@@ -157,7 +158,7 @@ async def toggle_remove_bookmark(callback: CallbackQuery):
     return_to = parts[5] if len(parts) > 5 else "menu"
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await BookmarkService.remove(callback.from_user.id, abbrev, chapter, verse)
     await callback.answer(t("bookmarks.removed", lang), show_alert=False)
@@ -199,8 +200,8 @@ async def _refresh_source_screen(
         from services.bot_meta import get_bot_username
 
         user = await UserService.get(callback.from_user.id)
-        lang = user.lang if user else "ru"
-        translation = user.translation if user else "ru_synodal"
+        lang = user.lang if user else DEFAULT_LANG
+        translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
         text_verse = BibleService.get_verse(abbrev, chapter, verse, translation)
         book_name = BibleService.get_book_name(abbrev, lang)

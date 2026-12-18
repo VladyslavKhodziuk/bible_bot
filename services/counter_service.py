@@ -6,6 +6,7 @@ from sqlalchemy import select
 from database import async_session
 from models import User
 from services.timezones import local_today
+from services.user_service import UserService
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,7 @@ class CounterService:
         Засчитывает сегодняшний день (+1, если ещё не был засчитан) и
         возвращает CounterResult — что произошло.
         """
+        UserService.forget(tg_id)
         result = CounterResult()
 
         async with async_session() as session:
@@ -91,6 +93,7 @@ class CounterService:
     @staticmethod
     async def mark_explained(tg_id: int) -> None:
         """Пометить, что юзеру уже показали онбординг про счётчик."""
+        UserService.forget(tg_id)
         async with async_session() as session:
             user_row = await session.execute(
                 select(User).where(User.tg_id == tg_id)

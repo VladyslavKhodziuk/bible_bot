@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 import html
 
 from aiogram import Router, F
@@ -80,7 +81,7 @@ async def cmd_start(message: Message):
 async def onboarding_open_timezone(callback: CallbackQuery):
     """С экрана приветствия открыть выбор часового пояса."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("onboarding.choose_timezone", lang),
@@ -95,7 +96,7 @@ async def onboarding_set_timezone(callback: CallbackQuery):
     tz_name = callback.data.split(":", 2)[2]  # IANA-имя (может содержать '/')
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     if not is_valid(tz_name):
         await callback.answer("⚠️", show_alert=True)
@@ -118,7 +119,7 @@ async def onboarding_set_timezone(callback: CallbackQuery):
 async def onboarding_back_to_welcome(callback: CallbackQuery):
     """Вернуться из выбора пояса на приветствие без изменений."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         _welcome_text(user, lang),
@@ -131,7 +132,7 @@ async def onboarding_back_to_welcome(callback: CallbackQuery):
 async def open_menu(callback: CallbackQuery):
     """Переход из приветствия или другого экрана в главное меню."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         await build_menu_text(user, lang, callback.bot),

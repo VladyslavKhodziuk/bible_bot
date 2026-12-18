@@ -1,4 +1,5 @@
 """Настройки персонального напоминания о «молитве на сегодня»."""
+from config import DEFAULT_LANG
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
 
@@ -23,7 +24,7 @@ def _build_status_text(user, lang: str) -> str:
 @router.callback_query(F.data == "pray_notif:open")
 async def open_prayer_notifications(callback: CallbackQuery):
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         _build_status_text(user, lang),
@@ -65,7 +66,7 @@ async def disable_prayer_notifications(callback: CallbackQuery):
 @router.callback_query(F.data == "pray_notif:time")
 async def choose_prayer_time(callback: CallbackQuery):
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("pray.notif.choose_time", lang),

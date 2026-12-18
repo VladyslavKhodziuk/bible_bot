@@ -4,6 +4,7 @@
 ненавязчиво подсказывает, что общается кнопками, и меняет тон с каждым повтором,
 в итоге выводя в главное меню. Роутер подключается последним в main.py.
 """
+from config import DEFAULT_LANG
 import logging
 
 from aiogram import Router
@@ -52,7 +53,7 @@ async def handle_freetext(message: Message):
 
     tg_id = message.from_user.id
     user = await UserService.get(tg_id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     strike = _strikes.get(tg_id, 0) + 1
     _strikes[tg_id] = strike

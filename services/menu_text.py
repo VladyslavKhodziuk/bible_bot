@@ -50,7 +50,7 @@ async def build_menu_text(user: User | None, lang: str, bot=None) -> str:
     greeting = t("menu.greeting", lang)
     subtitle = t("menu.subtitle", lang)
 
-    translation = user.translation if user else "ru_synodal"
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
     verse = BibleService.get_verse_of_day(translation)
 
     parts = [f"<b>{greeting}</b>", f"<i>{subtitle}</i>"]

@@ -13,6 +13,7 @@ from sqlalchemy import select
 from database import async_session
 from models import User
 from services.timezones import local_today
+from services.user_service import UserService
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ class PrayerCounterService:
     @staticmethod
     async def touch(tg_id: int, today: date | None = None) -> PrayerCounterResult:
         """Засчитать нажатие «Аминь» на сегодня."""
+        UserService.forget(tg_id)
         result = PrayerCounterResult()
 
         async with async_session() as session:

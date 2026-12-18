@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 import html
 import logging
 
@@ -41,7 +42,7 @@ async def show_donate(callback: CallbackQuery, state: FSMContext):
     await state.clear()
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     in_spain = bool(user and user.timezone in SPAIN_ZONES)
 
     await callback.message.edit_text(
@@ -57,7 +58,7 @@ async def show_donate(callback: CallbackQuery, state: FSMContext):
 async def show_monobank(callback: CallbackQuery):
     """Показать детали банки Monobank."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("donate.monobank_info", lang),
@@ -91,7 +92,7 @@ async def back_to_donate_main(callback: CallbackQuery, state: FSMContext):
     await state.set_state(None)  # Сбрасываем FSM состояние, но сохраняем data
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     in_spain = bool(user and user.timezone in SPAIN_ZONES)
 
     await callback.message.edit_text(
@@ -107,7 +108,7 @@ async def back_to_donate_main(callback: CallbackQuery, state: FSMContext):
 async def show_stars_presets(callback: CallbackQuery):
     """Показать пресеты для Telegram Stars."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("donate.choose_amount", lang),
@@ -123,7 +124,7 @@ async def send_stars_invoice(callback: CallbackQuery, bot: Bot):
     """Создать Invoice на выбранное количество звёзд."""
     amount = int(callback.data.split(":")[2])
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await _send_invoice(bot, callback.from_user.id, amount, lang)
     await callback.answer()
@@ -135,7 +136,7 @@ async def send_stars_invoice(callback: CallbackQuery, bot: Bot):
 async def start_custom_amount(callback: CallbackQuery, state: FSMContext):
     """Запросить произвольную сумму звёзд."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await state.set_state(DonateState.waiting_for_amount)
 
@@ -154,7 +155,7 @@ async def cancel_custom_amount(callback: CallbackQuery, state: FSMContext):
     await state.set_state(None)  # Сбрасываем FSM, но сохраняем data (region)
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("donate.choose_amount", lang),
@@ -169,7 +170,7 @@ async def cancel_custom_amount(callback: CallbackQuery, state: FSMContext):
 async def receive_custom_amount(message: Message, state: FSMContext, bot: Bot):
     """Получить число от юзера и создать Invoice."""
     user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     text = (message.text or "").strip()
 
@@ -195,7 +196,7 @@ async def receive_custom_amount(message: Message, state: FSMContext, bot: Bot):
 async def show_where_funds_go(callback: CallbackQuery):
     """Показать информацию о том, куда идут средства."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("donate.where_title", lang),
@@ -223,7 +224,7 @@ async def process_successful_payment(message: Message, bot: Bot):
     provider_charge_id = payment.provider_payment_charge_id
 
     user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     # Сохраняем в БД
     await DonateService.add(
