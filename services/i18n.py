@@ -85,3 +85,24 @@ def t_list(key: str, lang: str = DEFAULT_LANG) -> list:
             return []
 
     return data if isinstance(data, list) else []
+
+def export_app_strings(lang: str) -> dict[str, str]:
+    """Плоский словарь строк Mini App: ветки `app` и `faq` → "app.tabs.home": "...".
+
+    Нестроковые листья пропускаются; неподдерживаемый язык → DEFAULT_LANG.
+    """
+    if lang not in SUPPORTED_LANGS:
+        lang = DEFAULT_LANG
+    data = _load_lang(lang)
+    out: dict[str, str] = {}
+
+    def walk(prefix: str, node: object) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                walk(f"{prefix}.{key}", value)
+        elif isinstance(node, str):
+            out[prefix] = node
+
+    for root in ("app", "faq"):
+        walk(root, data.get(root))
+    return out

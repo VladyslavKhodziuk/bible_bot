@@ -241,6 +241,22 @@ reply:
   support: "❤️ Support the project"
   intro: "👇 The buttons below are always at hand — open the menu, read the FAQ or support the project anytime."
 
+app:
+  tabs:
+    home: "Home"
+    bible: "Bible"
+    plans: "Plans"
+    prayers: "Prayers"
+    profile: "Profile"
+  greeting:
+    morning: "Good morning"
+    day: "Good afternoon"
+    evening: "Good evening"
+    night: "Good night"
+  error:
+    generic: "Something went wrong. Please try again."
+    offline: "No connection. Check your internet."
+
 faq:
   title: |-
     ❓ <b>Frequently asked questions</b>

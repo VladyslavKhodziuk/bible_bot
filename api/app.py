@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from api.auth import Unauthorized
-from api.routers import health
+from api.routers import health, i18n, me
 from api.schemas import ErrorOut
 from services.errors import Conflict, Forbidden, LimitExceeded, NotFound
 
@@ -59,5 +59,7 @@ def create_app(*, static_dir: Path | None = None) -> FastAPI:
     app.add_exception_handler(RequestValidationError, _validation)
     app.add_exception_handler(Exception, _internal)
     app.include_router(health.router, prefix="/api")
+    app.include_router(me.router, prefix="/api")
+    app.include_router(i18n.router, prefix="/api")
     _ = static_dir  # раздача SPA — Task 9
     return app
