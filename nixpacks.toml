@@ -7,7 +7,10 @@ nixPkgs = ["...", "nodejs_22"]
 [phases.build]
 # pnpm_10 нет в закреплённом Nixpacks наборе nixpkgs; corepack не может писать в /nix/store,
 # поэтому pnpm той же версии, что в webapp/package.json "packageManager", берём через npx.
-cmds = ["cd webapp && npx --yes pnpm@10.18.3 install --frozen-lockfile && npx --yes pnpm@10.18.3 build"]
+# nodejs_22 там 22.10.0, а Vite 8 / rolldown требуют >=22.12: pnpm пропускал нативный
+# биндинг rolldown, и сборка падала. use-node-version: pnpm сам скачивает этот Node для
+# install (проверка engines) и для скриптов. Nix-Node нужен только чтобы запустить npx.
+cmds = ["cd webapp && export npm_config_use_node_version=22.24.0 && npx --yes pnpm@10.18.3 install --frozen-lockfile && npx --yes pnpm@10.18.3 build"]
 
 [start]
 cmd = "python main.py"
