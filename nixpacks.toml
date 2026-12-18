@@ -2,10 +2,12 @@
 # "..." — оставить пакеты и шаги, которые Nixpacks определяет сам (Python по requirements.txt).
 
 [phases.setup]
-nixPkgs = ["...", "nodejs_22", "pnpm_10"]
+nixPkgs = ["...", "nodejs_22"]
 
 [phases.build]
-cmds = ["cd webapp && pnpm install --frozen-lockfile && pnpm build"]
+# pnpm_10 нет в закреплённом Nixpacks наборе nixpkgs; corepack не может писать в /nix/store,
+# поэтому pnpm той же версии, что в webapp/package.json "packageManager", берём через npx.
+cmds = ["cd webapp && npx --yes pnpm@10.18.3 install --frozen-lockfile && npx --yes pnpm@10.18.3 build"]
 
 [start]
 cmd = "python main.py"
