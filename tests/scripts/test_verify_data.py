@@ -60,7 +60,8 @@ def test_compare_strict_metrics():
 def _run(*args):
     return subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "verify_data.py"), *map(str, args)],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
 
 

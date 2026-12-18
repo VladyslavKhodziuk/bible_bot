@@ -49,7 +49,8 @@ def test_cli(tmp_db_with_data, tmp_path):
     script = str(ROOT / "scripts" / "anonymize_db.py")
     r = subprocess.run(
         [sys.executable, script, str(tmp_db_with_data), str(dst)],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     assert r.returncode == 0
     assert _rows(dst, "SELECT text FROM feedback") == [("[redacted]",)]
