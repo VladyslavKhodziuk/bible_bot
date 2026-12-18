@@ -264,3 +264,34 @@ def day_done_keyboard(lang: str) -> InlineKeyboardMarkup:
     )
     builder.adjust(1)
     return builder.as_markup()
+
+def history_keyboard(history: list, lang: str) -> InlineKeyboardMarkup:
+    """Клавиатура экрана «Мои планы». history — после collapse_history.
+
+    «Возобновить» показываем только если активного плана нет: при активном
+    сначала нужно от него отказаться.
+    """
+    builder = InlineKeyboardBuilder()
+
+    if not history:
+        builder.button(text=t("plan.history_back", lang), callback_data="cabinet")
+        builder.adjust(1)
+        return builder.as_markup()
+
+    has_active = any(p.status == "active" for p in history)
+    if not has_active:
+        for p in history:
+            if p.status != "abandoned" or not PlanService.get_plan(p.plan_id):
+                continue
+            name = PlanService.get_plan_name(p.plan_id, lang)
+            # Обрезаем длинные имена для кнопки
+            display_name = name if len(name) < 20 else name[:18] + "…"
+            builder.button(
+                text=t("plan.history_resume_button", lang, name=display_name),
+                callback_data=f"plan:resume:{p.id}"
+            )
+
+    builder.button(text=t("plan.history_back", lang), callback_data="cabinet")
+    builder.button(text=t("common.back_to_menu", lang), callback_data="open_menu")
+    builder.adjust(1)
+    return builder.as_markup()

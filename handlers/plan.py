@@ -4,10 +4,9 @@ from datetime import timedelta
 
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
-from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from services.user_service import UserService
-from services.plan_service import PlanService, render_progress_bar
+from services.plan_service import PlanService
 from services.bible_service import BibleService
 from services.counter_service import CounterService
 from services.counter_display import format_counter_indicator, get_plan_milestone_message
@@ -15,6 +14,14 @@ from services.timezones import local_today
 from services.bot_meta import get_bot_username
 from services.share import build_share_url
 from services.i18n import t
+from services.plan_text import (
+    active_plan_text,
+    reading_text,
+    plan_finished_text,
+    day_done_text,
+    collapse_history,
+    history_text,
+)
 from keyboards.plan import (
     plan_list_keyboard,
     plan_preview_keyboard,
@@ -25,6 +32,7 @@ from keyboards.plan import (
     time_picker_keyboard,
     reading_mode_keyboard,
     day_done_keyboard,
+    history_keyboard,
 )
 
 logger = logging.getLogger(__name__)
@@ -147,10 +155,6 @@ async def _show_active_plan(callback: CallbackQuery, progress, lang: str):
         await _show_plan_list(callback, lang)
         return
 
-    emoji = plan.get("emoji", "📖")
-    name = PlanService.get_plan_name(progress.plan_id, lang)
-    progress_data = PlanService.calculate_progress(progress)
-
     today_readings = PlanService.get_day_readings(progress.plan_id, progress.current_day)
 
     book_names_map = {}
@@ -168,40 +172,10 @@ async def _show_active_plan(callback: CallbackQuery, progress, lang: str):
         callback.from_user.id, today=local_today(tz)
     )
 
-    # Прогресс-бар + прогноз даты завершения
-    progress_bar = render_progress_bar(progress_data["percent"])
-    finish_str = PlanService.estimate_finish_date(progress, tz).strftime("%d.%m.%Y")
-
-    parts = [
-        t("plan.active_title", lang, emoji=emoji, name=name),
-        "",
-        t(
-            "plan.active_progress", lang,
-            completed=progress_data["completed_count"],
-            total=progress_data["total_days"],
-            percent=progress_data["percent"],
-        ),
-        f"<code>{progress_bar}</code>",
-        t("plan.active_eta", lang, date=finish_str),
-    ]
-    if counter_line:
-        parts.append(counter_line)
-
-    parts.append("")
-
-    if completed_today:
-        # Сегодня всё прочитано — ждём следующего дня
-        parts.append(t("plan.active_done_today", lang))
-        parts.append(t("plan.active_done_next", lang, day=progress.current_day))
-    else:
-        parts.append(t("plan.active_today_title", lang, day=progress.current_day))
-        for r in today_readings:
-            book_name = book_names_map[r["abbrev"]]
-            parts.append(
-                t("plan.active_today_reading", lang, book=book_name, chapter=r["chapter"])
-            )
-
-    text = "\n".join(parts)
+    text = active_plan_text(
+        progress, lang, today_readings, book_names_map,
+        counter_line, completed_today, tz,
+    )
 
     await callback.message.edit_text(
         text,
@@ -292,13 +266,11 @@ async def _show_reading(callback: CallbackQuery, reading_idx: int, page: int = 1
         return
 
     reading = today_readings[reading_idx]
-    abbrev = reading["abbrev"]
-    chapter = reading["chapter"]
 
     # Запоминаем позицию чтения внутри дня
     await PlanService.set_reading_index(callback.from_user.id, reading_idx)
 
-    chapter_data = BibleService.get_chapter(abbrev, chapter, user.translation)
+    chapter_data = BibleService.get_chapter(reading["abbrev"], reading["chapter"], user.translation)
     if not chapter_data:
         await callback.answer("⚠️", show_alert=True)
         return
@@ -307,40 +279,8 @@ async def _show_reading(callback: CallbackQuery, reading_idx: int, page: int = 1
     pages = BibleService.paginate_chapter(chapter_data)
     if page < 1 or page > len(pages):
         page = 1
-    start_v, end_v = pages[page - 1]
 
-    plan = PlanService.get_plan(progress.plan_id)
-    plan_name = PlanService.get_plan_name(progress.plan_id, lang)
-    total_days = plan.get("duration_days", 0) if plan else 0
-    book_name = BibleService.get_book_name(abbrev, lang)
-
-    separator = t("plan.read_separator", lang)
-    header = t("plan.read_header", lang, day=progress.current_day, total=total_days, plan_name=plan_name)
-    progress_line = t("plan.read_reading_progress", lang,
-                      current=reading_idx + 1, total_readings=len(today_readings))
-
-    chapter_title = f"<b>{book_name} {chapter}</b>"
-    if len(pages) > 1:
-        chapter_title += (
-            f"\n<i>{t('read.verses_range', lang, start=start_v, end=end_v)}</i>"
-        )
-
-    verses_text = "\n".join(
-        f"<b>{i}.</b> {chapter_data[i - 1]}" for i in range(start_v, end_v + 1)
-    )
-
-    parts = [
-        header,
-        progress_line,
-        separator,
-        "",
-        chapter_title,
-        "",
-        verses_text,
-        "",
-        separator,
-    ]
-    text = "\n".join(parts)
+    text = reading_text(progress, lang, reading_idx, today_readings, chapter_data, pages, page)
 
     is_last = (reading_idx == len(today_readings) - 1)
 
@@ -389,19 +329,13 @@ async def mark_done(callback: CallbackQuery):
         # Поздравление с завершением плана
         finished = await PlanService.get_last_completed(callback.from_user.id)
         plan_id = finished.plan_id if finished else ""
-        plan = PlanService.get_plan(plan_id)
-        name = PlanService.get_plan_name(plan_id, lang)
-        days = plan.get("duration_days", 0) if plan else 0
-
-        text = (
-            f"{t('plan.completed_title', lang)}\n\n"
-            f"{t('plan.completed_text', lang, name=name, days=days)}"
-        )
+        text = plan_finished_text(plan_id, lang)
 
         # Декоративная кнопка «Поделиться» (если username бота доступен)
         bot_username = await get_bot_username(callback.bot)
         share_url = None
         if bot_username:
+            name = PlanService.get_plan_name(plan_id, lang)
             share_text = t("plan.completed_share_text", lang, name=name)
             share_url = build_share_url(share_text, f"https://t.me/{bot_username}")
 
@@ -413,44 +347,10 @@ async def mark_done(callback: CallbackQuery):
         return
 
     # result == "completed" — день засчитан, план продолжается
-    # Получаем обновлённый прогресс
     updated = await PlanService.get_active(callback.from_user.id)
-    progress_data = PlanService.calculate_progress(updated)
-    progress_bar = render_progress_bar(progress_data["percent"])
-
-    # Следующий день — какие чтения
-    next_day = updated.current_day
-    next_readings = PlanService.get_day_readings(updated.plan_id, next_day)
-
-    parts = [
-        t("plan.day_done_title", lang),
-        "",
-        t("plan.day_done_today", lang, day=current_day),
-    ]
-
     # Поздравление с прохождением вехи 25/50/75 %
-    if milestone:
-        milestone_msg = get_plan_milestone_message(milestone, lang)
-        if milestone_msg:
-            parts.append("")
-            parts.append(milestone_msg)
-
-    parts += [
-        "",
-        t(
-            "plan.day_done_progress", lang,
-            completed=progress_data["completed_count"],
-            total=progress_data["total_days"],
-        ),
-        f"<code>{progress_bar}</code>",
-        "",
-        t("plan.day_done_tomorrow", lang, next_day=next_day),
-    ]
-    for r in next_readings:
-        book_name = BibleService.get_book_name(r["abbrev"], lang)
-        parts.append(t("plan.day_done_tomorrow_reading", lang, book=book_name, chapter=r["chapter"]))
-
-    text = "\n".join(parts)
+    milestone_msg = get_plan_milestone_message(milestone, lang) if milestone else None
+    text = day_done_text(updated, current_day, milestone_msg, lang)
 
     await callback.message.edit_text(
         text,
@@ -608,124 +508,12 @@ async def show_history(callback: CallbackQuery):
         return
     lang = user.lang
 
-    history = await PlanService.get_history(callback.from_user.id)
+    history = collapse_history(await PlanService.get_history(callback.from_user.id))
 
-    # Один план может иметь несколько записей (старт → отказ → рестарт и т.п.),
-    # поэтому раньше он дублировался на экране. Схлопываем по plan_id, оставляя
-    # одну запись с приоритетом статуса: активный > завершённый > отложенный.
-    # Внутри статуса берём самую свежую — get_history отсортирован по started_at ↓.
-    _status_priority = {"active": 0, "completed": 1, "abandoned": 2}
-    _best_by_plan: dict = {}
-    for p in history:
-        cur = _best_by_plan.get(p.plan_id)
-        if cur is None or _status_priority.get(p.status, 9) < _status_priority.get(cur.status, 9):
-            _best_by_plan[p.plan_id] = p
-    history = list(_best_by_plan.values())
-
-    # Если пусто
-    if not history:
-        text = (
-            f"{t('plan.history_title', lang)}\n\n"
-            f"{t('plan.history_empty', lang)}"
-        )
-        builder = InlineKeyboardBuilder()
-        builder.button(
-            text=t("plan.history_back", lang),
-            callback_data="cabinet"
-        )
-        builder.adjust(1)
-        await callback.message.edit_text(text, reply_markup=builder.as_markup())
-        await callback.answer()
-        return
-
-    # Разделяем по статусам
-    completed = [p for p in history if p.status == "completed"]
-    active = [p for p in history if p.status == "active"]
-    abandoned = [p for p in history if p.status == "abandoned"]
-
-    parts = [t("plan.history_title", lang), ""]
-
-    # === Завершённые ===
-    if completed:
-        parts.append(t("plan.history_completed", lang, count=len(completed)))
-        for p in completed:
-            plan = PlanService.get_plan(p.plan_id)
-            if not plan:
-                continue
-            emoji = plan.get("emoji", "📖")
-            name = PlanService.get_plan_name(p.plan_id, lang)
-            days = plan.get("duration_days", 0)
-            # Дата завершения
-            date_str = p.completed_at.strftime("%d.%m.%Y") if p.completed_at else "—"
-            parts.append(
-                t("plan.history_item_completed", lang,
-                  emoji=emoji, name=name, date=date_str, days=days)
-            )
-        parts.append("")
-
-    # === Активный ===
-    if active:
-        parts.append(t("plan.history_active", lang))
-        for p in active:
-            plan = PlanService.get_plan(p.plan_id)
-            if not plan:
-                continue
-            emoji = plan.get("emoji", "📖")
-            name = PlanService.get_plan_name(p.plan_id, lang)
-            total = plan.get("duration_days", 0)
-            parts.append(
-                t("plan.history_item_active", lang,
-                  emoji=emoji, name=name, current=p.current_day, total=total)
-            )
-        parts.append("")
-
-    # === Отложенные ===
-    if abandoned:
-        parts.append(t("plan.history_abandoned", lang, count=len(abandoned)))
-        for p in abandoned:
-            plan = PlanService.get_plan(p.plan_id)
-            if not plan:
-                continue
-            emoji = plan.get("emoji", "📖")
-            name = PlanService.get_plan_name(p.plan_id, lang)
-            total = plan.get("duration_days", 0)
-            parts.append(
-                t("plan.history_item_abandoned", lang,
-                  emoji=emoji, name=name, current=p.current_day, total=total)
-            )
-        parts.append("")
-
-    text = "\n".join(parts)
-
-    # Клавиатура: возможность возобновить отложенные планы + возврат
-    builder = InlineKeyboardBuilder()
-
-    # Если есть активный — нельзя возобновить (нужно сначала отказаться)
-    # Поэтому кнопки "Возобновить" показываем только если активного нет
-    if not active and abandoned:
-        for p in abandoned:
-            plan = PlanService.get_plan(p.plan_id)
-            if not plan:
-                continue
-            name = PlanService.get_plan_name(p.plan_id, lang)
-            # Обрезаем длинные имена для кнопки
-            display_name = name if len(name) < 20 else name[:18] + "…"
-            builder.button(
-                text=t("plan.history_resume_button", lang, name=display_name),
-                callback_data=f"plan:resume:{p.id}"
-            )
-
-    builder.button(
-        text=t("plan.history_back", lang),
-        callback_data="cabinet"
+    await callback.message.edit_text(
+        history_text(history, lang),
+        reply_markup=history_keyboard(history, lang),
     )
-    builder.button(
-        text=t("common.back_to_menu", lang),
-        callback_data="open_menu"
-    )
-    builder.adjust(1)
-
-    await callback.message.edit_text(text, reply_markup=builder.as_markup())
     await callback.answer()
 
 
