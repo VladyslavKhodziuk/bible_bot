@@ -14,7 +14,7 @@ from services.bookmark_service import BookmarkService
 from services.counter_service import CounterService
 from services.counter_display import (
     format_counter_indicator,
-    build_counter_extra,
+    send_counter_extras,
 )
 from services.i18n import t
 from keyboards.bookmarks import bookmark_toggle_button
@@ -113,24 +113,6 @@ def _build_verse_keyboard(
     return builder.as_markup()
 
 
-async def _send_counter_extras(message, user_id: int, counter_result, lang: str):
-    """
-    Отправляет доп. сообщение после засчитанного дня (онбординг / веха /
-    обычный день роста). Что именно показать решает общий билдер
-    ``build_counter_extra`` — те же ветки используются и в рассылке стиха
-    (services.scheduler), чтобы логика не расходилась.
-
-    ``message`` — любой объект с .answer() (Message или CallbackQuery.message).
-    """
-    extra = build_counter_extra(counter_result, lang)
-    if not extra:
-        return
-    text, keyboard, is_onboarding = extra
-    await message.answer(text, reply_markup=keyboard)
-    if is_onboarding:
-        await CounterService.mark_explained(user_id)
-
-
 async def _render_verse_of_day(tg_id: int, lang: str, translation: str, bot):
     """Готовит стих дня: засчитывает серию и собирает текст + клавиатуру.
 
@@ -190,7 +172,7 @@ async def show_verse_of_day(callback: CallbackQuery):
     await callback.message.edit_text(text, reply_markup=keyboard)
     await callback.answer()
 
-    await _send_counter_extras(callback.message, callback.from_user.id, counter_result, lang)
+    await send_counter_extras(callback.message, callback.from_user.id, counter_result, lang)
 
 
 @router.callback_query(F.data == "random")
@@ -232,7 +214,7 @@ async def show_random_verse(callback: CallbackQuery):
     )
     await callback.answer()
 
-    await _send_counter_extras(callback.message, callback.from_user.id, counter_result, lang)
+    await send_counter_extras(callback.message, callback.from_user.id, counter_result, lang)
 
 
 @router.callback_query(F.data == "wisdom")
@@ -295,7 +277,7 @@ async def show_wisdom_of_day(callback: CallbackQuery):
     )
     await callback.answer()
 
-    await _send_counter_extras(callback.message, callback.from_user.id, counter_result, lang)
+    await send_counter_extras(callback.message, callback.from_user.id, counter_result, lang)
 
 
 def _build_push_text_after_read(verse: dict, lang: str, count: int) -> str:
@@ -364,7 +346,7 @@ async def mark_verse_read(callback: CallbackQuery):
     await callback.answer(t("verse.read_toast", user.lang))
 
     # Онбординг / веха / день роста — отдельным сообщением.
-    await _send_counter_extras(callback.message, callback.from_user.id, counter_result, user.lang)
+    await send_counter_extras(callback.message, callback.from_user.id, counter_result, user.lang)
 
 
 @router.callback_query(F.data == "counter:onboarding_done")

@@ -16,13 +16,13 @@ from config import SUPPORTED_LANGS
 from services.user_service import UserService
 from services.i18n import t
 from services.menu_text import build_menu_text
+from services.settings_text import settings_text
+from services.timezones import SPAIN_ZONES
 from keyboards.menu import main_menu_keyboard
 from keyboards.reply import faq_menu_keyboard, faq_answer_keyboard
 from keyboards.donate import donate_main_keyboard
 from keyboards.settings import settings_keyboard
-from handlers.donate import SPAIN_ZONES
 from handlers.freetext import reset_strikes
-from handlers.settings import _build_settings_text
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -59,7 +59,7 @@ async def reply_settings(message: Message):
         language_code=message.from_user.language_code,
     )
     await message.answer(
-        _build_settings_text(user, user.lang),
+        settings_text(user, user.lang),
         reply_markup=settings_keyboard(user, user.lang),
     )
 

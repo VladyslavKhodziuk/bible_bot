@@ -10,6 +10,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from config import DEFAULT_TZ
 
+# Испанские таймзоны — для показа Bizum «всем, кто в Испании», а не только es-UI.
+SPAIN_ZONES = ("Europe/Madrid", "Atlantic/Canary")
+
 # Курируемый короткий список зон для выбора в UI. Покрывает основные регионы
 # языков бота (ru/uk/en/es). Подписи строятся как «Город (UTC±HH:MM)».
 SUPPORTED_TIMEZONES: list[str] = [

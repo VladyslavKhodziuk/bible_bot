@@ -1,7 +1,7 @@
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from services.counter_service import CounterResult
+from services.counter_service import CounterResult, CounterService
 from services.prayer_counter_service import PrayerCounterResult
 from services.i18n import t
 
@@ -165,3 +165,21 @@ def build_prayer_extra(
             False,
         )
     return None
+
+
+async def send_counter_extras(message, user_id: int, counter_result, lang: str):
+    """
+    Отправляет доп. сообщение после засчитанного дня (онбординг / веха /
+    обычный день роста). Что именно показать решает общий билдер
+    ``build_counter_extra`` — те же ветки используются и в рассылке стиха
+    (services.scheduler), чтобы логика не расходилась.
+
+    ``message`` — любой объект с .answer() (Message или CallbackQuery.message).
+    """
+    extra = build_counter_extra(counter_result, lang)
+    if not extra:
+        return
+    text, keyboard, is_onboarding = extra
+    await message.answer(text, reply_markup=keyboard)
+    if is_onboarding:
+        await CounterService.mark_explained(user_id)

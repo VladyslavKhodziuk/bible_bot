@@ -11,6 +11,7 @@ from config import ADMIN_IDS, DONATE_STARS_MIN, DONATE_STARS_MAX, DONATE_BIZUM_P
 from services.user_service import UserService
 from services.donate_service import DonateService
 from services.i18n import t
+from services.timezones import SPAIN_ZONES
 from keyboards.donate import (
     donate_main_keyboard,
     donate_monobank_keyboard,
@@ -19,9 +20,6 @@ from keyboards.donate import (
     donate_where_keyboard,
     donate_cancel_keyboard,
 )
-
-# Испанские таймзоны — для показа Bizum «всем, кто в Испании», а не только es-UI.
-SPAIN_ZONES = ("Europe/Madrid", "Atlantic/Canary")
 
 logger = logging.getLogger(__name__)
 router = Router()
