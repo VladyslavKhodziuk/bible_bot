@@ -1,31 +1,12 @@
 """Подпись initData по алгоритму Telegram — для тестов API."""
 
-import hashlib
-import hmac
-import json
 import time
 from typing import Any
-from urllib.parse import urlencode
 
 from tests.conftest import TEST_BOT_TOKEN
+from tests.helpers.signing import make_init_data
 
-
-def make_init_data(
-    *,
-    bot_token: str,
-    user: dict[str, Any],
-    auth_date: int,
-    extra: dict[str, str] | None = None,
-) -> str:
-    fields: dict[str, str] = {
-        "user": json.dumps(user, separators=(",", ":"), ensure_ascii=False),
-        "auth_date": str(auth_date),
-        **(extra or {}),
-    }
-    check = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
-    secret = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
-    fields["hash"] = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
-    return urlencode(fields)
+__all__ = ["auth_header", "make_init_data"]
 
 
 def auth_header(tg_id: int = 42, **user_fields: Any) -> dict[str, str]:

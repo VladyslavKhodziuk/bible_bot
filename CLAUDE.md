@@ -19,6 +19,16 @@ python main.py
 curl localhost:8080/api/health   # {"status":"ok"}
 ```
 
+### E2E (Mini App, Playwright)
+
+```bash
+cd webapp
+pnpm exec playwright install --only-shell chromium   # once, downloads the browser
+pnpm build && pnpm e2e                               # light + dark projects, 375x812
+```
+
+Playwright starts `scripts/e2e_server.py` itself (SPA from `webapp/dist` + API on `127.0.0.1:8090`, temporary DB, test token, no Telegram/scheduler) using `venv/bin/python`. The Telegram mock lives in `webapp/e2e/fixtures.ts`.
+
 Env vars (loaded by `config.py` via `python-dotenv`):
 - `BOT_TOKEN` — Telegram bot token (**required**, raises on missing).
 - `GEMINI_API_KEY` — Google Gemini key for AI Pastor (**required**, raises on missing).

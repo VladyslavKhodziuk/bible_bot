@@ -28,3 +28,4 @@ htmlcov/
 webapp/node_modules
 webapp/dist
 webapp/playwright-report
+webapp/test-results
