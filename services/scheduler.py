@@ -19,7 +19,6 @@ from models import User, PlanProgress
 from services.bible_service import BibleService
 from services.plan_service import PlanService
 from services.prayer_service import PrayerService
-from services.counter_service import CounterService
 from services.counter_display import (
     format_counter_indicator,
 )
@@ -102,9 +101,6 @@ async def _send_verse_to_user(bot: Bot, user: User) -> None:
 
     # Текущее значение счётчика — без инкремента, только для отображения.
     # Чтобы юзер видел, частью какой серии станет этот стих, если он его засчитает.
-    stats = await CounterService.get_stats(user.tg_id)
-    current_count = stats["count"] if stats else 0
-
     book_name = BibleService.get_book_name(verse["abbrev"], user.lang)
     reference = t(
         "verse.reference",
@@ -114,7 +110,7 @@ async def _send_verse_to_user(bot: Bot, user: User) -> None:
         verse=verse["verse"],
     )
 
-    counter_line = format_counter_indicator(current_count, user.lang)
+    counter_line = format_counter_indicator(user.current_streak, user.lang)
 
     parts = []
     if counter_line:
@@ -308,14 +304,10 @@ async def send_daily_verses(bot: Bot):
     1. Кому пора слать стих дня
     2. Кому пора слать план чтения
     """
-    # current_time — локальное время сервера. Используем его только для отчётов
-    # (это ops-задача в одном поясе). Уведомления юзерам матчим по ИХ поясу.
-    current_time = datetime.now().strftime("%H:%M")
-
     # === 1. Стих дня (по часовому поясу пользователя) ===
     # Берём различные пояса среди подписанных юзеров и для каждого считаем его
-    # локальное HH:MM — так фильтрация остаётся в SQL по индексам, без выгрузки
-    # всех подписчиков каждую минуту.
+    # локальное HH:MM — фильтрация в SQL по индексу (timezone, notification_time),
+    # без выгрузки всех подписчиков каждую минуту.
     verse_users = []
     async with async_session() as session:
         tzs = (await session.execute(
@@ -401,6 +393,15 @@ async def send_daily_verses(bot: Bot):
         _deliveries.add(task)
         task.add_done_callback(_deliveries.discard)
 
+
+async def _maintenance(bot: Bot) -> None:
+    """Каждую минуту: аналитика, health-check, а в REPORT_TIME — отчёты и чистка.
+
+    Отдельная задача APScheduler, чтобы сбой выборки получателей рассылки её не отменял.
+    """
+    # Время сервера: отчёты — ops-задача в одном поясе. Пуши юзерам матчим по ИХ поясу.
+    current_time = datetime.now().strftime("%H:%M")
+
     # === 4. Аналитика: сбрасываем буфер событий в БД ===
     await AnalyticsService.flush()
 
@@ -484,6 +485,7 @@ def setup_scheduler(bot: Bot) -> AsyncIOScheduler:
         # Тик, запущенный с опозданием (занятый event loop), ещё в своей минуте.
         misfire_grace_time=30,
     )
+    scheduler.add_job(_maintenance, trigger="cron", minute="*", args=[bot], misfire_grace_time=30)
     scheduler.start()
     logger.info("Планировщик запущен (каждую минуту)")
     return scheduler

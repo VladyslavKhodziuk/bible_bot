@@ -80,6 +80,21 @@ async def run_migrations():
         _mark_migration(key)
         logger.info("Миграция '%s' применена: дефолты уведомлений выставлены всем существующим юзерам/планам", key)
 
+    # 2026-12: индексы под поминутную выборку получателей в services/scheduler.py.
+    key = "2026-12_scheduler_indexes"
+    if key not in applied:
+        async with engine.begin() as conn:
+            await conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_users_tz_notification_time "
+                "ON users (timezone, notification_time)"
+            ))
+            await conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_users_tz_prayer_notification_time "
+                "ON users (timezone, prayer_notification_time)"
+            ))
+        _mark_migration(key)
+        logger.info("Миграция '%s' применена: индексы планировщика", key)
+
 
 # ── Persistence sentinel ────────────────────────────────────
 # Защита от тихой потери БД: после инцидента 2026-06-26 (на Railway отвалился
