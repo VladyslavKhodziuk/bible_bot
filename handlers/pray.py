@@ -1,8 +1,6 @@
 """Раздел «Помолиться»: карточка «Молитва на сегодня» + кнопка «Аминь»."""
 from config import DEFAULT_LANG
 from services.bible_service import BibleService
-import html
-import urllib.parse
 from datetime import date
 
 from aiogram import Router, F
@@ -11,6 +9,7 @@ from aiogram.exceptions import TelegramBadRequest
 
 from services.user_service import UserService
 from services.bot_meta import get_bot_username
+from services.share import prayer_share_link_html
 from services.prayer_service import PrayerService
 from services.prayer_favorite_service import PrayerFavoriteService
 from services.prayer_counter_service import (
@@ -46,54 +45,6 @@ def _format_date(d: date, lang: str) -> str:
     if lang == "en":
         return f"{month} {d.day}"
     return f"{d.day} {month}"
-
-
-def _build_share_url(
-    prayer: dict, lang: str, bot_username: str, header: str | None = None
-) -> str:
-    """t.me/share/url с plain-text молитвой.
-
-    header — заголовок шара; по умолчанию «Молитва на сегодня». Случайная и
-    сохранённая молитвы передают нейтральный заголовок, чтобы получатель не
-    увидел «на сегодня» у не-сегодняшней молитвы.
-    """
-    lines = [
-        header or t("pray.share_header", lang),
-        "",
-        prayer["title"],
-        "",
-        f"«{prayer['text']}»",
-    ]
-    ref = prayer.get("ref")
-    if ref:
-        lines.append("")
-        lines.append(f"«{ref['text']}»")
-        lines.append(f"— {ref['book']} {ref['chapter']}:{ref['verse']}")
-    lines.append("")
-    lines.append(t("pray.share_footer", lang))
-    share_text = "\n".join(lines)
-
-    bot_url = f"https://t.me/{bot_username}"
-    # quote (а не quote_plus): пробел -> %20, не "+". t.me/share/url декодирует
-    # только %xx и оставляет "+" буквально — иначе в части клиентов вылезают плюсы.
-    params = urllib.parse.urlencode(
-        {"url": bot_url, "text": share_text}, quote_via=urllib.parse.quote
-    )
-    return f"https://t.me/share/url?{params}"
-
-
-def _share_link_html(
-    prayer: dict, lang: str, bot_username: str | None, header: str | None = None
-) -> str | None:
-    """HTML-анкор «📤 Поделиться» — встраивается в текст сообщения.
-
-    None, если username бота недоступен (сетевой сбой) — тогда ссылка просто
-    не добавляется, а карточка молитвы показывается без неё."""
-    if not bot_username:
-        return None
-    url = _build_share_url(prayer, lang, bot_username, header)
-    href = html.escape(url, quote=True)
-    return f'<a href="{href}">{t("pray.share_link", lang)}</a>'
 
 
 def _daily_header(lang: str) -> str:
@@ -135,7 +86,7 @@ def _build_card_text(prayer: dict, lang: str, bot_username: str) -> str:
     parts.extend(_prayer_card_block(prayer, lang, _daily_header(lang)))
     parts.append("")
     parts.append(t("pray.counter.activity_cta", lang))
-    share = _share_link_html(prayer, lang, bot_username)
+    share = prayer_share_link_html(prayer, lang, bot_username)
     if share:
         parts.append("")
         parts.append(share)
@@ -148,7 +99,7 @@ def _build_random_text(prayer: dict, lang: str, bot_username: str) -> str:
     """Карточка случайной молитвы с собственным заголовком и share-ссылкой."""
     parts = [t("pray.title", lang), ""]
     parts.extend(_prayer_card_block(prayer, lang, t("pray.random_card_title", lang)))
-    share = _share_link_html(
+    share = prayer_share_link_html(
         prayer, lang, bot_username, header=t("pray.share_header_generic", lang)
     )
     if share:
@@ -172,7 +123,7 @@ def _build_after_amen_text(
     """
     parts = [t("pray.year_headline", lang), ""]
     parts.extend(_prayer_card_block(prayer, lang, _daily_header(lang)))
-    share = _share_link_html(prayer, lang, bot_username)
+    share = prayer_share_link_html(prayer, lang, bot_username)
     if share:
         parts.append("")
         parts.append(share)
@@ -360,7 +311,7 @@ def _build_topic_text(
     block.append("</blockquote>")
     parts.extend(block)
 
-    share = _share_link_html(
+    share = prayer_share_link_html(
         prayer, lang, bot_username, header=t("pray.share_header_generic", lang)
     )
     if share:
