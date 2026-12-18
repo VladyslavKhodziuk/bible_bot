@@ -5,6 +5,7 @@ from aiogram import Router, F
 from aiogram.types import CallbackQuery
 
 from services.user_service import UserService
+from services.share import prayer_share_link_html
 from services.bot_meta import get_bot_username
 from services.prayer_service import PrayerService
 from services.prayer_favorite_service import PrayerFavoriteService
@@ -95,11 +96,11 @@ async def view_favorite(callback: CallbackQuery):
 
 def _build_favorite_text(prayer: dict, lang: str, bot_username: str) -> str:
     """Карточка сохранённой молитвы (заголовок «Сохранённая молитва» + share)."""
-    from handlers.pray import _prayer_card_block, _share_link_html
+    from handlers.pray import _prayer_card_block
 
     parts = [t("pray.title", lang), ""]
     parts.extend(_prayer_card_block(prayer, lang, t("pray.fav_card_title", lang)))
-    share = _share_link_html(
+    share = prayer_share_link_html(
         prayer, lang, bot_username, t("pray.share_header_generic", lang)
     )
     if share:

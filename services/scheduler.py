@@ -25,6 +25,7 @@ from services.alert_service import AlertService
 from services.ai_pastor_service import AIPastorService
 from services.timezones import local_hhmm, local_today
 from services.i18n import t
+from services.share import prayer_share_link_html
 from config import (
     REPORT_CHAT_ID, REPORT_TIME, ADMIN_IDS, MONTHLY_REPORT_DAY, CLEANUP_DAY,
     ALERT_MEM_THRESHOLD, ALERT_DISK_THRESHOLD,
@@ -125,9 +126,6 @@ async def _send_verse_to_user(bot: Bot, user: User) -> None:
 
 async def _send_prayer_to_user(bot: Bot, user: User) -> None:
     """Отправить юзеру карточку «молитвы на сегодня» с кнопкой «Аминь» и share-ссылкой."""
-    # Локальный импорт — иначе циклический (handlers/pray импортирует services/i18n,
-    # а scheduler не нуждается в pray до этой точки).
-    from handlers.pray import _share_link_html
     from services.bot_meta import get_bot_username
 
     # Привязка к дню года считается по ЛОКАЛЬНОЙ дате пользователя, чтобы у границы
@@ -161,7 +159,7 @@ async def _send_prayer_to_user(bot: Bot, user: User) -> None:
         ))
     parts.append("")
     parts.append(t("pray.counter.activity_cta", user.lang))
-    share = _share_link_html(prayer, user.lang, bot_username)
+    share = prayer_share_link_html(prayer, user.lang, bot_username)
     if share:
         parts.append("")
         parts.append(share)
