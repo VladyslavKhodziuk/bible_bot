@@ -94,6 +94,15 @@ def test_future_auth_date_is_ok_within_clock_skew() -> None:
     assert _parse(_raw(), now=999_990).tg_id == 42
 
 
+def test_far_future_auth_date_is_rejected() -> None:
+    with pytest.raises(InvalidInitData):
+        _parse(_raw(), now=1_000_000 - 301)
+
+
+def test_future_auth_date_at_skew_limit_is_ok() -> None:
+    assert _parse(_raw(), now=1_000_000 - 300).tg_id == 42
+
+
 @pytest.fixture
 def protected_app(app: FastAPI) -> FastAPI:
     router = APIRouter()

@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from api.app import create_app
+from api.static import _safe_file
 
 INDEX = "<html>INDEX</html>"
 SECRET = "TOP-SECRET-OUTSIDE"
@@ -86,9 +87,7 @@ async def test_root_file_is_served_no_cache(static_client: httpx.AsyncClient) ->
         "/..%2fsecret.txt",
         "/..%2f..%2fetc%2fpasswd",
         "/%2e%2e/secret.txt",
-        "/../secret.txt",
         "/assets/..%2f..%2fsecret.txt",
-        "/assets/../../secret.txt",
     ],
 )
 async def test_path_traversal_never_leaks(static_client: httpx.AsyncClient, path: str) -> None:
@@ -98,6 +97,28 @@ async def test_path_traversal_never_leaks(static_client: httpx.AsyncClient, path
     assert r.status_code in (200, 404)
     if r.status_code == 200:
         assert r.text == INDEX
+
+
+def test_safe_file_unit(dist: Path) -> None:
+    assert _safe_file(dist, "favicon.svg") == (dist / "favicon.svg").resolve()
+    assert _safe_file(dist, "../secret.txt") is None
+    assert _safe_file(dist, "assets/../../secret.txt") is None
+    assert _safe_file(dist, str(dist.parent / "secret.txt")) is None  # абсолютный путь
+    assert _safe_file(dist, "favicon.svg\0") is None  # NUL
+    assert _safe_file(dist, "..\\secret.txt") is None  # обратный слэш
+    assert _safe_file(dist, "missing.txt") is None
+    assert _safe_file(dist, "assets") is None  # каталог
+
+
+async def test_symlink_escape_is_not_served(static_client: httpx.AsyncClient, dist: Path) -> None:
+    outside = dist.parent / "secret.txt"
+    (dist / "leak.txt").symlink_to(outside)
+    (dist / "assets" / "leak.js").symlink_to(outside)
+    for path in ("/leak.txt", "/assets/leak.js"):
+        r = await static_client.get(path)
+        assert SECRET not in r.text, path
+    assert (await static_client.get("/assets/leak.js")).status_code == 404
+    assert (await static_client.get("/leak.txt")).text == INDEX  # SPA-фолбэк, не файл
 
 
 async def test_without_static_dir_unknown_is_json_404() -> None:

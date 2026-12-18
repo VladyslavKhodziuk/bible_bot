@@ -15,6 +15,7 @@ from models import User
 from services.user_service import UserService
 
 _SCHEME = "tma "
+_MAX_FUTURE_SKEW = 300  # секунд: допустимый уход часов вперёд
 
 
 class InvalidInitData(Exception):
@@ -44,8 +45,11 @@ def parse_init_data(
     if data.user is None:
         raise InvalidInitData("no user")
     current = int(time.time()) if now is None else now
-    if current - int(data.auth_date.timestamp()) > max_age:
+    age = current - int(data.auth_date.timestamp())
+    if age > max_age:
         raise InvalidInitData("expired")
+    if age < -_MAX_FUTURE_SKEW:
+        raise InvalidInitData("auth_date in the future")
     user = data.user
     return TgIdentity(
         tg_id=user.id,

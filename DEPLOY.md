@@ -151,6 +151,8 @@ git push origin main
 ```bash
 # 1. WAL-safe бэкап (рядом с базой, на Volume)
 sqlite3 /data/bot.db ".backup /data/backup-$(date +%F).db"
+# если в образе нет CLI sqlite3 — то же через Python (Connection.backup, тоже WAL-safe):
+python -c "import sqlite3,datetime as d;s=sqlite3.connect('file:/data/bot.db?mode=ro',uri=True);t=sqlite3.connect(f'/data/backup-{d.date.today()}.db');s.backup(t);t.close();s.close()"
 
 # 2. Снимок счётчиков ДО деплоя
 python scripts/verify_data.py snapshot /data/bot.db /data/before.json
@@ -186,9 +188,10 @@ python scripts/anonymize_db.py bot-2026-12-18.db bot-anon.db
 2. **`WEBAPP_URL`** (только после бэкапа и снимка). Variables →
    `WEBAPP_URL=https://<сгенерированный-домен>` (только https, без
    завершающего `/`). Сервис перезапустится.
-3. **@BotFather.** `/newapp` (или Bot Settings → Configure Mini App / Menu
-   Button) → выбрать прод-бота → URL = `WEBAPP_URL`; превью 640×360
-   (`botfather-preview.png`), если уже готово, иначе позже.
+3. **BotFather.** Регистрация Mini App в @BotFather (`/newapp`, Menu Button)
+   — шаг Stage 8 (публичный запуск); до тех пор приложение открывается только
+   через `/app` для `ADMIN_IDS` (inline-кнопка `web_app` регистрации не требует).
+   Сейчас ничего в BotFather не меняй: кнопка меню показала бы вход всем.
 4. **Порядок выкатки:** бэкап + `verify_data.py snapshot` (A6.1) → мёрдж в
    `main` → Railway собирает → в логах `Uvicorn running` и `Persistence OK` →
    `verify_data.py compare` → код выхода `0`.
@@ -202,6 +205,13 @@ python scripts/anonymize_db.py bot-2026-12-18.db bot-anon.db
    приложение открывается, имя и язык верные, 5 вкладок переключаются, тёмная
    тема работает. `/app` отвечает только `ADMIN_IDS`; остальным — как будто
    команды нет.
+
+### Stage 8 reminder
+
+API-пользователи (открыли Mini App до `/start`) не получают онбординг и
+reply-клавиатуру, а первый пуш им может упасть с `TelegramForbiddenError`,
+который навсегда выключает все пуши (`services/scheduler.py` ~75,
+`handlers/start.py` ~52) — это нужно решить до публичного запуска.
 
 ## A6.5. Что делать, если бот стартовал с пустой БД
 
