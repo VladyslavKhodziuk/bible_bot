@@ -3,6 +3,8 @@ from sqlalchemy import select
 
 from database import async_session
 from models import User
+from services.bible_service import BibleService
+from services.timezones import resolve_user_timezone
 from services.user_service import UserService
 from tests.helpers.init_data import auth_header
 
@@ -16,7 +18,10 @@ async def test_me_creates_user_on_first_open(client: httpx.AsyncClient) -> None:
     assert body["lang"] == "ru"
     assert body["reading_days"] == 0
     assert body["prayer_days"] == 0
-    assert (await UserService.get(77)) is not None
+    created = await UserService.get(77)
+    assert created is not None
+    assert body["timezone"] == created.timezone == resolve_user_timezone("ru")
+    assert body["translation"] == created.translation == BibleService.get_translation_for_lang("ru")
 
 
 async def test_me_returns_existing_user_settings(client: httpx.AsyncClient) -> None:

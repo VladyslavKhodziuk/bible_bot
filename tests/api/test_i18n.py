@@ -23,13 +23,17 @@ def _app_only(lang: str) -> set[str]:
     return {k for k in export_app_strings(lang) if k.startswith("app.")}
 
 
+def _all_keys(lang: str) -> set[str]:
+    return set(export_app_strings(lang))
+
+
 @pytest.mark.parametrize("lang", _LANGS)
 def test_app_keys_present(lang: str) -> None:
     assert _app_only(lang) == _APP_KEYS
 
 
 def test_all_locales_have_same_app_keys() -> None:
-    keys = {lang: _app_only(lang) for lang in _LANGS}
+    keys = {lang: _all_keys(lang) for lang in _LANGS}
     assert keys["ru"] == keys["en"] == keys["es"] == keys["uk"]
 
 
