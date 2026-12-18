@@ -1,0 +1,28 @@
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+filterwarnings = ["ignore:_pytest.python.CallSpec2:pytest.PytestRemovedIn10Warning"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["scripts/archive"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+
+# Строго — только для нового кода; список расширяется по мере переноса сервисов.
+[[tool.mypy.overrides]]
+module = ["api", "api.*", "services.errors"]
+strict = true
+
+[tool.coverage.run]
+source = ["api", "services"]
+
+[tool.coverage.report]
+include = ["api/*", "services/errors.py"]
