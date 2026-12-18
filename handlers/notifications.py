@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
 
@@ -35,7 +36,7 @@ def _build_notifications_text(user, lang: str) -> str:
 async def open_notifications_hub(callback: CallbackQuery):
     """Экран-хаб уведомлений: стих, молитва, план — в одном месте."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     active_plan = await PlanService.get_active(callback.from_user.id)
     has_plan = active_plan is not None
@@ -51,7 +52,7 @@ async def open_notifications_hub(callback: CallbackQuery):
 async def plan_none_hint(callback: CallbackQuery):
     """Подсказка, когда у юзера нет активного плана."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     await callback.answer(t("notif.hub.plan_none_alert", lang), show_alert=True)
 
 
@@ -59,7 +60,7 @@ async def plan_none_hint(callback: CallbackQuery):
 async def open_prayer_from_hub(callback: CallbackQuery):
     """Экран уведомлений молитвы из хаба — кнопка «Назад» ведёт в хаб."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     if user.prayer_notifications_enabled:
         status = t("pray.notif.status_enabled", lang, time=user.prayer_notification_time)
@@ -83,7 +84,7 @@ async def open_prayer_from_hub(callback: CallbackQuery):
 async def open_plan_from_hub(callback: CallbackQuery):
     """Экран уведомлений плана из хаба — кнопка «Назад» ведёт в хаб."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     active = await PlanService.get_active(callback.from_user.id)
     if not active:
@@ -118,7 +119,7 @@ async def open_plan_from_hub(callback: CallbackQuery):
 async def open_notifications(callback: CallbackQuery):
     """Открыть настройки уведомлений."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         _build_notifications_text(user, lang),
@@ -167,7 +168,7 @@ async def disable_notifications(callback: CallbackQuery):
 async def choose_time(callback: CallbackQuery):
     """Экран выбора времени."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("notifications.choose_time", lang),

@@ -1,4 +1,5 @@
 """Хэндлер раздела 'AI Пастырь' — согласие, FSM ожидания вопроса, ответ AI."""
+from config import DEFAULT_LANG
 import logging
 
 from aiogram import Router, F, Bot
@@ -65,7 +66,7 @@ async def show_ai_pastor(callback: CallbackQuery, state: FSMContext):
     await state.clear()
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     user_id = callback.from_user.id
 
     # 1) Согласие
@@ -103,7 +104,7 @@ async def give_consent(callback: CallbackQuery, state: FSMContext):
     """Юзер принял правила — переходим к запросу вопроса."""
     user_id = callback.from_user.id
     user = await UserService.get(user_id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await AIPastorService.give_consent(user_id)
 
@@ -132,7 +133,7 @@ async def cancel_input(callback: CallbackQuery, state: FSMContext):
     await state.clear()
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     from keyboards.menu import main_menu_keyboard
     from services.menu_text import build_menu_text
@@ -151,7 +152,7 @@ async def ask_more(callback: CallbackQuery, state: FSMContext):
     """Юзер хочет задать ещё один вопрос — снова проверяем лимит."""
     user_id = callback.from_user.id
     user = await UserService.get(user_id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     can, remaining = await AIPastorService.can_make_request(user_id)
     if not can:
@@ -176,7 +177,7 @@ async def ask_more(callback: CallbackQuery, state: FSMContext):
 async def receive_question(message: Message, state: FSMContext, bot: Bot):
     """Юзер прислал текст вопроса — отправляем в AI, возвращаем ответ."""
     user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     user_id = message.from_user.id
 
     text = (message.text or "").strip()

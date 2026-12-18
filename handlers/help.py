@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
@@ -13,7 +14,7 @@ router = Router()
 async def cmd_help(message: Message):
     """Команда /help — экран со списком команд и обзором возможностей бота."""
     user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     builder = InlineKeyboardBuilder()
     builder.button(text=t("common.back_to_menu", lang), callback_data="open_menu")

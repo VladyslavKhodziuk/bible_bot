@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 import html
 import logging
 
@@ -47,7 +48,7 @@ async def start_feedback(callback: CallbackQuery, state: FSMContext):
         return
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     fsm_state, prompt_key, _ = FEEDBACK_CONFIG[kind]
     await state.set_state(fsm_state)
@@ -72,7 +73,7 @@ async def cancel_feedback(callback: CallbackQuery, state: FSMContext):
     await state.clear()
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     # Импортируем напрямую — чтобы не было циклических зависимостей
     from handlers.cabinet import _build_cabinet_text
@@ -114,7 +115,7 @@ async def receive_review(message: Message, state: FSMContext, bot: Bot):
 async def start_question(callback: CallbackQuery, state: FSMContext):
     """Юзер выбрал «задать вопрос автору» — переход в FSM ожидания."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await state.set_state(FeedbackState.waiting_for_question)
     await callback.message.edit_text(
@@ -134,7 +135,7 @@ async def receive_question(message: Message, state: FSMContext, bot: Bot):
 async def _receive_feedback(message: Message, state: FSMContext, bot: Bot, kind: str):
     """Обработка полученного текста от юзера."""
     user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     text = (message.text or "").strip()
 
@@ -211,7 +212,7 @@ async def relay_admin_reply(message: Message, bot: Bot):
 
     # Локализуем префикс под язык юзера, если знаем; иначе ru как дефолт.
     target_user = await UserService.get(relay.user_tg_id)
-    user_lang = target_user.lang if target_user else "ru"
+    user_lang = target_user.lang if target_user else DEFAULT_LANG
 
     final_text = t("faq.ask.reply_prefix", user_lang) + "\n\n" + html.escape(reply_text)
 

@@ -1,4 +1,6 @@
 """«Мои молитвы»: список избранных молитв + тоггл сохранения с карточек."""
+from config import DEFAULT_LANG
+from services.bible_service import BibleService
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
 
@@ -33,8 +35,8 @@ async def show_favorites_page(callback: CallbackQuery):
 
 async def _show_favorites_page(callback: CallbackQuery, page: int):
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     total = await PrayerFavoriteService.count_for_user(callback.from_user.id)
 
@@ -73,8 +75,8 @@ async def _show_favorites_page(callback: CallbackQuery, page: int):
 async def view_favorite(callback: CallbackQuery):
     """Карточка одной сохранённой молитвы."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     prayer_id = callback.data.split(":", 2)[2]
     prayer = PrayerService.get_prayer_by_id(prayer_id, lang, translation)
@@ -112,7 +114,7 @@ def _build_favorite_text(prayer: dict, lang: str, bot_username: str) -> str:
 async def delete_favorite(callback: CallbackQuery):
     """Убрать молитву из избранного и вернуться к списку."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     prayer_id = callback.data.split(":", 2)[2]
     await PrayerFavoriteService.remove(callback.from_user.id, prayer_id)
@@ -131,7 +133,7 @@ async def toggle_add_favorite(callback: CallbackQuery):
     return_to = parts[3] if len(parts) > 3 else "pray"
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     result = await PrayerFavoriteService.add(callback.from_user.id, prayer_id)
     if result is None:
@@ -150,7 +152,7 @@ async def toggle_remove_favorite(callback: CallbackQuery):
     return_to = parts[3] if len(parts) > 3 else "pray"
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await PrayerFavoriteService.remove(callback.from_user.id, prayer_id)
     await callback.answer(t("pray.fav_removed", lang), show_alert=False)
@@ -176,8 +178,8 @@ async def _refresh_source_screen(callback: CallbackQuery, return_to: str, prayer
         from keyboards.pray import pray_random_keyboard
 
         user = await UserService.get(callback.from_user.id)
-        lang = user.lang if user else "ru"
-        translation = user.translation if user else "ru_synodal"
+        lang = user.lang if user else DEFAULT_LANG
+        translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
         prayer = PrayerService.get_prayer_by_id(prayer_id, lang, translation)
         if not prayer:

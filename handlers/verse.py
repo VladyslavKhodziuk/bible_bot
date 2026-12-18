@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 import re
 import urllib.parse
 
@@ -175,8 +176,8 @@ async def _render_verse_of_day(tg_id: int, lang: str, translation: str, bot):
 async def show_verse_of_day(callback: CallbackQuery):
     """Стих дня — один на сутки. Засчитывает день со Словом."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     rendered = await _render_verse_of_day(
         callback.from_user.id, lang, translation, callback.bot
@@ -196,8 +197,8 @@ async def show_verse_of_day(callback: CallbackQuery):
 async def show_random_verse(callback: CallbackQuery):
     """Случайный стих — каждый клик новый. Засчитывает день со Словом."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     verse = BibleService.get_random_verse(translation)
     if not verse:
@@ -239,8 +240,8 @@ async def show_wisdom_of_day(callback: CallbackQuery):
     """Мудрость дня — практический стих из книг премудрости, один на сутки.
     Засчитывает день со Словом."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     verse = BibleService.get_wisdom_of_day(translation, lang)
     if not verse:

@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
@@ -14,7 +15,7 @@ router = Router()
 async def cmd_menu(message: Message):
     """Команда /menu — открыть главное меню откуда угодно."""
     user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await message.answer(
         await build_menu_text(user, lang, message.bot),

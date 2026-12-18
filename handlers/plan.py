@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 import logging
 from datetime import timedelta
 
@@ -69,7 +70,7 @@ async def preview_plan(callback: CallbackQuery):
     """Описание плана перед активацией."""
     plan_id = callback.data.split(":")[2]
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     plan = PlanService.get_plan(plan_id)
     if not plan:
@@ -492,7 +493,7 @@ async def change_plan_confirm(callback: CallbackQuery):
 async def change_plan_confirmed(callback: CallbackQuery):
     """Юзер подтвердил смену плана."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await PlanService.abandon(callback.from_user.id)
     logger.info(f"Юзер {callback.from_user.id} отказался от плана")
@@ -541,7 +542,7 @@ async def notification_settings(callback: CallbackQuery):
 @router.callback_query(F.data == "plan:notif:set_time")
 async def choose_notif_time(callback: CallbackQuery):
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     text = (
         f"{t('plan.notif_title', lang)}\n\n"
@@ -560,7 +561,7 @@ async def set_notif_time(callback: CallbackQuery):
     time_str = callback.data.split(":", 3)[3]
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     success = await PlanService.set_notification_time(callback.from_user.id, time_str)
     if not success:
@@ -574,7 +575,7 @@ async def set_notif_time(callback: CallbackQuery):
 @router.callback_query(F.data == "plan:notif:disable")
 async def disable_notif(callback: CallbackQuery):
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await PlanService.toggle_notification(callback.from_user.id, enabled=False)
     await callback.answer(t("plan.notif_disabled", lang))
@@ -584,7 +585,7 @@ async def disable_notif(callback: CallbackQuery):
 @router.callback_query(F.data == "plan:notif:enable")
 async def enable_notif(callback: CallbackQuery):
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     active = await PlanService.get_active(callback.from_user.id)
     if not active:

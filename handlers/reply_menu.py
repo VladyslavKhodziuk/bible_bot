@@ -5,6 +5,7 @@ Reply-кнопки приходят как обычный текст, поэто
 кнопки работают как глобальный «escape» даже изнутри FSM; обычный свободный ввод
 (не равный ярлыку) проваливается дальше в feedback/donate как раньше.
 """
+from config import DEFAULT_LANG
 import logging
 
 from aiogram import Router, F
@@ -37,7 +38,7 @@ async def reply_main_menu(message: Message):
     """Кнопка «Главное меню» — присылаем меню новым сообщением (reply нельзя редактировать)."""
     reset_strikes(message.from_user.id)
     user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     await message.answer(
         await build_menu_text(user, lang, message.bot),
         reply_markup=main_menu_keyboard(lang),
@@ -68,7 +69,7 @@ async def reply_faq(message: Message):
     """Кнопка «Частые вопросы» — открываем рубрику с inline-вопросами."""
     reset_strikes(message.from_user.id)
     user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     await message.answer(t("faq.title", lang), reply_markup=faq_menu_keyboard(lang))
 
 
@@ -78,7 +79,7 @@ async def reply_support(message: Message, state: FSMContext):
     reset_strikes(message.from_user.id)
     await state.clear()
     user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     in_spain = bool(user and user.timezone in SPAIN_ZONES)
 
     await message.answer(
@@ -91,7 +92,7 @@ async def reply_support(message: Message, state: FSMContext):
 async def faq_back_to_questions(callback: CallbackQuery):
     """Назад к списку вопросов FAQ."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     await callback.message.edit_text(t("faq.title", lang), reply_markup=faq_menu_keyboard(lang))
     await callback.answer()
 
@@ -101,6 +102,6 @@ async def faq_show_answer(callback: CallbackQuery):
     """Показать ответ на выбранный вопрос."""
     qid = callback.data.split(":", 2)[2]
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     await callback.message.edit_text(t(f"faq.a.{qid}", lang), reply_markup=faq_answer_keyboard(lang))
     await callback.answer()

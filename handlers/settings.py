@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 from aiogram import Router, F
 from aiogram.types import CallbackQuery, Message
 
@@ -39,7 +40,7 @@ def _build_settings_text(user, lang: str) -> str:
 async def open_settings_from_menu(callback: CallbackQuery):
     """Открытие настроек из главного меню."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         _build_settings_text(user, lang),
@@ -60,7 +61,7 @@ async def open_settings(callback: CallbackQuery):
 async def change_language_screen(callback: CallbackQuery):
     """Экран выбора нового языка."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("language.choose", lang),
@@ -97,7 +98,7 @@ async def apply_new_language(callback: CallbackQuery):
 async def choose_timezone(callback: CallbackQuery):
     """Экран выбора часового пояса (из настроек)."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("notifications.choose_timezone", lang),
@@ -112,7 +113,7 @@ async def set_timezone(callback: CallbackQuery):
     tz_name = callback.data.split(":", 2)[2]  # IANA-имя (может содержать '/')
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     if not is_valid(tz_name):
         await callback.answer("⚠️", show_alert=True)

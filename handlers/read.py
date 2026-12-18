@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
 
@@ -26,8 +27,8 @@ MAX_MESSAGE_LENGTH = 3800
 async def read_start(callback: CallbackQuery):
     """Вход в раздел чтения из главного меню."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     await callback.message.edit_text(
         t("read.choose_testament", lang),
@@ -48,7 +49,7 @@ async def read_back_to_start(callback: CallbackQuery):
 async def choose_translation_screen(callback: CallbackQuery):
     """Экран выбора перевода Библии из меню чтения."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("settings.choose_translation", lang),
@@ -64,7 +65,7 @@ async def apply_translation(callback: CallbackQuery):
     await UserService.set_translation(callback.from_user.id, new_translation)
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.answer(t("settings.translation_changed", lang), show_alert=True)
 
@@ -86,8 +87,8 @@ async def show_books(callback: CallbackQuery):
     Callback: read:ot:0, read:nt:1 или read:dc:0
     """
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     _, testament, page_str = callback.data.split(":")
     page = int(page_str)
@@ -114,8 +115,8 @@ async def show_chapters(callback: CallbackQuery):
     Третий параметр — номер страницы (с 0); нужен для Псалтири (150 глав).
     """
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
     # Засчитываем чтение главы в счётчик дней со Словом
     counter_result = await CounterService.touch(callback.from_user.id)
 
@@ -147,8 +148,8 @@ async def show_chapter(callback: CallbackQuery):
         read:ch:gn:1:p2    — конкретная страница (p2 = page 2)
     """
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     parts = callback.data.split(":")
     # parts = ['read', 'ch', 'gn', '1']  или  ['read', 'ch', 'gn', '1', 'p2']

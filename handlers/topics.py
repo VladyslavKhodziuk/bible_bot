@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 import random
 
 from aiogram import Router, F
@@ -16,7 +17,7 @@ router = Router()
 async def show_topics(callback: CallbackQuery):
     """Показать сетку тем."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await callback.message.edit_text(
         t("topics.title", lang),
@@ -34,8 +35,8 @@ async def show_topic(callback: CallbackQuery):
       topic:<id>:r:<idx>    — «другой стих» (random.choice с исключением idx).
     """
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     parts = callback.data.split(":")
     topic_id = parts[1]

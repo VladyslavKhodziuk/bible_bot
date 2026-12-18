@@ -1,3 +1,5 @@
+from contextvars import ContextVar
+
 from sqlalchemy import select
 
 from database import async_session
@@ -6,18 +8,44 @@ from services.bible_service import BibleService
 from services.i18n import resolve_user_lang
 from services.timezones import resolve_user_timezone
 
+# Кэш юзеров на время одного апдейта: хендлеры зовут UserService.get по
+# нескольку раз за нажатие, а в БД идёт один запрос. AnalyticsMiddleware
+# заводит пустой кэш в начале каждого апдейта; вне апдейта (scheduler) кэша
+# нет и get всегда читает БД. Любая запись в User обязана звать forget().
+_update_cache: ContextVar[dict[int, User | None] | None] = ContextVar(
+    "user_update_cache", default=None
+)
+
 
 class UserService:
     """Работа с пользователями: создание, получение, обновление."""
 
     @staticmethod
+    def start_update_cache() -> None:
+        """Новый пустой кэш для текущего апдейта (зовёт middleware)."""
+        _update_cache.set({})
+
+    @staticmethod
+    def forget(tg_id: int) -> None:
+        """Сбросить кэш юзера после записи в User, чтобы get перечитал БД."""
+        cache = _update_cache.get()
+        if cache is not None:
+            cache.pop(tg_id, None)
+
+    @staticmethod
     async def get(tg_id: int) -> User | None:
         """Получить пользователя по Telegram ID. Вернёт None, если нет."""
+        cache = _update_cache.get()
+        if cache is not None and tg_id in cache:
+            return cache[tg_id]
         async with async_session() as session:
             result = await session.execute(
                 select(User).where(User.tg_id == tg_id)
             )
-            return result.scalar_one_or_none()
+            user = result.scalar_one_or_none()
+        if cache is not None:
+            cache[tg_id] = user
+        return user
 
     @staticmethod
     async def create(
@@ -31,6 +59,7 @@ class UserService:
 
         timezone=None → берётся default колонки (DEFAULT_TZ из config.py).
         """
+        UserService.forget(tg_id)
         translation = BibleService.get_translation_for_lang(lang)
         async with async_session() as session:
             kwargs = {
@@ -81,6 +110,7 @@ class UserService:
 
         Перевод Библии автоматически переключается на соответствующий языку.
         """
+        UserService.forget(tg_id)
         new_translation = BibleService.get_translation_for_lang(lang)
         async with async_session() as session:
             result = await session.execute(
@@ -98,6 +128,7 @@ class UserService:
 
         Понадобится позже, когда добавим в настройки выбор перевода.
         """
+        UserService.forget(tg_id)
         async with async_session() as session:
             result = await session.execute(
                 select(User).where(User.tg_id == tg_id)
@@ -114,6 +145,7 @@ class UserService:
             time: str | None = None,
     ) -> None:
         """Включить/выключить уведомления и/или изменить время."""
+        UserService.forget(tg_id)
         async with async_session() as session:
             result = await session.execute(
                 select(User).where(User.tg_id == tg_id)
@@ -134,6 +166,7 @@ class UserService:
             time: str | None = None,
     ) -> None:
         """Включить/выключить напоминание о молитве и/или изменить время."""
+        UserService.forget(tg_id)
         async with async_session() as session:
             result = await session.execute(
                 select(User).where(User.tg_id == tg_id)
@@ -150,6 +183,7 @@ class UserService:
     @staticmethod
     async def set_timezone(tg_id: int, tz_name: str) -> None:
         """Сменить часовой пояс пользователя (IANA-имя)."""
+        UserService.forget(tg_id)
         async with async_session() as session:
             result = await session.execute(
                 select(User).where(User.tg_id == tg_id)

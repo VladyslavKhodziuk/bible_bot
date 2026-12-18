@@ -1,3 +1,4 @@
+from config import DEFAULT_LANG
 import html
 import logging
 import asyncio
@@ -39,7 +40,7 @@ class SearchState(StatesGroup):
 async def start_search(callback: CallbackQuery, state: FSMContext):
     """Вход в поиск. Чистим состояние и просим ввести слово."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     await state.clear()
     await state.set_state(SearchState.waiting_for_query)
@@ -57,7 +58,7 @@ async def cancel_search(callback: CallbackQuery, state: FSMContext):
     await state.clear()
 
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     from keyboards.menu import main_menu_keyboard
     from services.menu_text import build_menu_text

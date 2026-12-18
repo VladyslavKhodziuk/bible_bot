@@ -1,4 +1,6 @@
 """Раздел «Помолиться»: карточка «Молитва на сегодня» + кнопка «Аминь»."""
+from config import DEFAULT_LANG
+from services.bible_service import BibleService
 import html
 import urllib.parse
 from datetime import date
@@ -210,8 +212,8 @@ async def show_pray(callback: CallbackQuery):
     Идемпотентность: если сегодня «Аминь» уже нажат — сразу экран «Бог слышит».
     """
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     prayer = PrayerService.get_prayer_of_day(lang, translation)
     if not prayer:
@@ -280,7 +282,7 @@ async def amen(callback: CallbackQuery):
 async def show_repentance_prayer(callback: CallbackQuery):
     """Экран молитвы покаяния (фиксированный текст, без избранного)."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     await callback.message.edit_text(
         t("pray.repentance.card", lang),
         reply_markup=pray_repentance_keyboard(lang),
@@ -293,7 +295,7 @@ async def show_repentance_prayer(callback: CallbackQuery):
 async def repentance_done(callback: CallbackQuery):
     """Поздравительный экран после молитвы покаяния."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
     await callback.message.edit_text(
         t("pray.repentance.congrats", lang),
         reply_markup=pray_repentance_congrats_keyboard(lang),
@@ -306,8 +308,8 @@ async def repentance_done(callback: CallbackQuery):
 async def show_random_prayer(callback: CallbackQuery):
     """Случайная молитва из пула — без «Аминь», только просмотр и сохранение."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     prayer = PrayerService.get_random_prayer(lang, translation)
     if not prayer:
@@ -371,7 +373,7 @@ def _build_topic_text(
 async def open_prayer_topics(callback: CallbackQuery):
     """Меню «По темам»: секции с темами молитв по жизненным ситуациям."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
+    lang = user.lang if user else DEFAULT_LANG
 
     sections = PrayerService.get_sections()
     if not sections:
@@ -415,8 +417,8 @@ async def render_topic_prayer(
 ) -> None:
     """Отрисовать карточку молитвы темы. Общий код для хендлера и перерисовки избранного."""
     user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "ru"
-    translation = user.translation if user else "ru_synodal"
+    lang = user.lang if user else DEFAULT_LANG
+    translation = user.translation if user else BibleService.get_translation_for_lang(lang)
 
     topic = PrayerService.get_topic(topic_id)
     if not topic:
