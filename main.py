@@ -1,13 +1,16 @@
 import asyncio
 import logging
 import os
+from contextlib import suppress
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.types import BotCommand
 
-from config import BOT_TOKEN, DATA_DIR
+from api.app import create_app
+from api.server import build_server
+from config import API_PORT, BOT_TOKEN, DATA_DIR, WEBAPP_DIST
 from database import init_db, run_migrations, verify_persistence
 from handlers import start, menu, settings, read, verse, topics, pray, prayer_notifications, prayer_favorites, bookmarks, notifications, cabinet, feedback, search, plan, donate, ai_pastor, chatid, freetext, reply_menu
 from handlers import help as help_cmd
@@ -113,12 +116,24 @@ async def main():
     scheduler = setup_scheduler(bot)
     logger.info("Планировщик запущен")
 
+    # API стартует только здесь — после init_db, миграций, load() и
+    # verify_persistence: если что-то выше упало, сервер не поднимется.
+    server = build_server(create_app(static_dir=WEBAPP_DIST if WEBAPP_DIST.is_dir() else None), port=API_PORT)
+
     logger.info("Бот запускается...")
+    # drop_pending_updates: после простоя/рестарта отбрасываем накопившуюся
+    # очередь апдейтов, чтобы бот не «оживал» пачкой устаревших нажатий.
+    polling = asyncio.create_task(dp.start_polling(bot, drop_pending_updates=True))
+    serving = asyncio.create_task(server.serve())
+    tasks = {polling, serving}
     try:
-        # drop_pending_updates: после простоя/рестарта отбрасываем накопившуюся
-        # очередь апдейтов, чтобы бот не «оживал» пачкой устаревших нажатий.
-        await dp.start_polling(bot, drop_pending_updates=True)
+        # Падение или выход любой из двух половин останавливает другую.
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     finally:
+        server.should_exit = True
+        with suppress(RuntimeError):  # polling мог уже не работать
+            await dp.stop_polling()
+        results = await asyncio.gather(*tasks, return_exceptions=True)
         # Чистое завершение: останавливаем планировщик, дописываем накопленную
         # в памяти аналитику текущего часа и закрываем HTTP-сессию бота.
         logger.info("Останавливаем бот...")
@@ -129,6 +144,9 @@ async def main():
             logger.warning(f"Не удалось дописать аналитику при остановке: {e}")
         await bot.session.close()
         logger.info("Бот остановлен корректно")
+    for result in results:
+        if isinstance(result, BaseException) and not isinstance(result, asyncio.CancelledError):
+            raise result
 
 
 if __name__ == "__main__":

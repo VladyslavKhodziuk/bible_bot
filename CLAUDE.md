@@ -14,14 +14,17 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# Run the bot (long-poll, blocks)
+# Run the bot (long-poll, blocks) — also serves the Mini App API on $PORT (default 8080)
 python main.py
+curl localhost:8080/api/health   # {"status":"ok"}
 ```
 
 Env vars (loaded by `config.py` via `python-dotenv`):
 - `BOT_TOKEN` — Telegram bot token (**required**, raises on missing).
 - `GEMINI_API_KEY` — Google Gemini key for AI Pastor (**required**, raises on missing).
 - `ADMIN_IDS` — comma-separated tg IDs for feedback notifications and admin alerts (optional).
+- `PORT` — port of the FastAPI server that runs inside the bot process (default `8080`; Railway sets it).
+- `WEBAPP_URL` — public https URL of the Mini App (default empty).
 - `DEFAULT_TZ` — IANA zone used for new users / unknown-zone fallback (default `Europe/Madrid`).
 - `FEEDBACK_REVIEW_CHAT_ID` / `FEEDBACK_BUG_CHAT_ID` / `FEEDBACK_IDEA_CHAT_ID` — group chats per feedback kind; missing → falls back to ADMIN_IDS DM.
 - `DONATE_MONOBANK_URL` / `DONATE_MONOBANK_CARD` / `DONATE_REVOLUT_URL` / `DONATE_PAYPAL_URL` / `DONATE_CRYPTO_URL` / `DONATE_BIZUM_PHONE` — external donation links/numbers; a button only renders if its env var is set.
@@ -44,8 +47,9 @@ No tests, lint config, or build system are present. `bot.db` (SQLite) is auto-cr
 6. `set_bot_commands(bot)` and `bot_meta.prewarm(bot)` run best-effort (network blips at boot don't block startup).
 7. Every handler module's `router` is `include_router()`ed on a single `Dispatcher`. **Order matters** (see below).
 8. `setup_scheduler(bot)` starts an `AsyncIOScheduler` cron job that ticks every minute (see Scheduler below).
-9. `dp.start_polling(bot, drop_pending_updates=True)` — pending updates are dropped on (re)start so the bot doesn't replay a stale backlog.
-10. On shutdown: scheduler stops, `AnalyticsService.flush()` writes any buffered hour aggregate, then `bot.session.close()`.
+9. `build_server(create_app(...))` (`api/server.py`) builds the uvicorn server for the Mini App API. It is created only here — after `init_db`, migrations, `.load()`, `AlertService.init` and `verify_persistence()` — so a failed startup check means the API never serves. Static files come from `webapp/dist` if that folder exists.
+10. `dp.start_polling(bot, drop_pending_updates=True)` and `server.serve()` run as two tasks in the same loop; whichever exits first stops the other (`server.should_exit`, `dp.stop_polling()`). uvicorn's own signal handlers are disabled — Ctrl+C is handled by `asyncio.run`. Pending updates are dropped on (re)start so the bot doesn't replay a stale backlog.
+11. On shutdown: scheduler stops, `AnalyticsService.flush()` writes any buffered hour aggregate, then `bot.session.close()`.
 
 **Router order** in `main.py` (top to bottom):
 - `reply_menu` — **first**. The persistent reply-keyboard buttons ("Main menu / Settings / FAQ / Support") arrive as plain text; matching them with an exact-label filter here lets them work as a global FSM-escape even when feedback/donate are awaiting input.
@@ -89,6 +93,7 @@ There's no Alembic. Two paths:
 
 The bot is designed to run as **exactly one process** (one Railway replica). Running two copies breaks it silently:
 - **Scheduler** — each process runs its own APScheduler tick, so every user gets the daily verse, plan push and prayer **twice**, and reports are sent twice.
+- **API server** — uvicorn runs inside the same process and loop as polling and shares all the in-memory state below (throttling, analytics buffer, alert dedup, per-update caches). It must not become a second process or a separate worker.
 - **Polling** — two `start_polling` loops on one token fight over updates (Telegram returns `Conflict`).
 - **State kept in process memory**, not in the DB: FSM states (`Dispatcher()` uses the default `MemoryStorage` — feedback/donate input is lost on restart), throttling and the hour's analytics buffer (`AnalyticsService`), alert dedup (`AlertService._last_sent`), freetext strikes (`handlers/freetext._strikes`), the per-update user cache.
 - **SQLite** — `bot.db` is a local file; a second host would have its own database.
