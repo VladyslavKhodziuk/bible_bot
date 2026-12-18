@@ -12,7 +12,7 @@ from api.app import create_app
 from api.server import build_server
 from config import API_PORT, BOT_TOKEN, DATA_DIR, WEBAPP_DIST
 from database import init_db, run_migrations, verify_persistence
-from handlers import start, menu, settings, read, verse, topics, pray, prayer_notifications, prayer_favorites, bookmarks, notifications, cabinet, feedback, search, plan, donate, ai_pastor, chatid, freetext, reply_menu
+from handlers import start, menu, settings, read, verse, topics, pray, prayer_notifications, prayer_favorites, bookmarks, notifications, cabinet, feedback, search, plan, donate, ai_pastor, app_entry, chatid, freetext, reply_menu
 from handlers import help as help_cmd
 from services.plan_service import PlanService
 from services.scheduler import setup_scheduler
@@ -96,6 +96,7 @@ async def main():
     dp.include_router(search.router)
     dp.include_router(plan.router)
     dp.include_router(ai_pastor.router)
+    dp.include_router(app_entry.router)
     # chatid — перед freetext, чтобы первым ловить пересылки (F.forward_origin)
     dp.include_router(chatid.router)
     # freetext — самым последним: ловит весь необработанный ввод (catch-all)
