@@ -1,10 +1,7 @@
 from config import DEFAULT_LANG
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
-from sqlalchemy import select
 
-from database import async_session
-from models import Bookmark
 from services.user_service import UserService
 from services.bookmark_service import BookmarkService
 from services.bible_service import BibleService
@@ -73,13 +70,8 @@ async def view_bookmark(callback: CallbackQuery):
 
     bookmark_id = int(callback.data.split(":")[2])
 
-    async with async_session() as session:
-        result = await session.execute(
-            select(Bookmark).where(Bookmark.id == bookmark_id)
-        )
-        bookmark = result.scalar_one_or_none()
-
-    if not bookmark or bookmark.user_id != callback.from_user.id:
+    bookmark = await BookmarkService.get_by_id(callback.from_user.id, bookmark_id)
+    if not bookmark:
         await callback.answer("⚠️", show_alert=True)
         return
 
@@ -110,14 +102,7 @@ async def delete_bookmark(callback: CallbackQuery):
 
     bookmark_id = int(callback.data.split(":")[2])
 
-    async with async_session() as session:
-        result = await session.execute(
-            select(Bookmark).where(Bookmark.id == bookmark_id)
-        )
-        bookmark = result.scalar_one_or_none()
-        if bookmark and bookmark.user_id == callback.from_user.id:
-            await session.delete(bookmark)
-            await session.commit()
+    await BookmarkService.remove_by_id(callback.from_user.id, bookmark_id)
 
     await callback.answer(t("bookmarks.removed", lang), show_alert=False)
     await _show_bookmarks_page(callback, page=0)
