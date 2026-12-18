@@ -1,6 +1,5 @@
 from config import DEFAULT_LANG
 import re
-import urllib.parse
 
 from aiogram import Router, F
 from aiogram.types import CallbackQuery, Message, InlineKeyboardMarkup
@@ -17,6 +16,7 @@ from services.counter_display import (
     send_counter_extras,
 )
 from services.i18n import t
+from services.share import build_share_url
 from keyboards.bookmarks import bookmark_toggle_button
 
 router = Router()
@@ -47,13 +47,7 @@ def _build_share_url(share_text: str, bot_username: str | None) -> str | None:
     — тогда клавиатура просто не покажет кнопку «Поделиться»."""
     if not bot_username:
         return None
-    bot_url = f"https://t.me/{bot_username}"
-    # quote (а не quote_plus): пробел -> %20, не "+". t.me/share/url декодирует
-    # только %xx и оставляет "+" буквально — иначе в части клиентов вылезают плюсы.
-    params = urllib.parse.urlencode(
-        {"url": bot_url, "text": share_text}, quote_via=urllib.parse.quote
-    )
-    return f"https://t.me/share/url?{params}"
+    return build_share_url(share_text, f"https://t.me/{bot_username}")
 
 
 def _format_verse(verse: dict, lang: str) -> str:
