@@ -30,3 +30,6 @@ webapp/node_modules
 webapp/dist
 webapp/playwright-report
 webapp/test-results
+
+# исходники картинок (в сборку идут webp из webapp/public/img)
+webapp/assets-src/
