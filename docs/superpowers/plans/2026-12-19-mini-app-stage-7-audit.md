@@ -105,9 +105,15 @@
 - [ ] Показать владельцу таблицу: сначала «важно», потом «средне», «мелочь»; по каждой — одна строка «что ломается» и оценка. Отдельной строкой — запуск `simplify` (он сам правит код, поэтому только по выбору).
 - [ ] Владелец выбирает id. Дописать в этот план задачи **B1…Bn** (одна задача = одна находка или группа в одном файле; формат: Files / падающий тест с именем и проверками / правка / тест / коммит `fix(<область>): …`). Исполнять после «да» на список.
 
-## Часть B. Исправления
+## Часть B. Исправления (выбор владельца 2026-12-19: «важно и средне»)
 
-_Появится после контрольной точки._ Правила для каждой задачи: TDD (тест падает до правки); бэкенд — `python-best-practices`, фронт — `telegram-mini-app-skill` + `web:react-next`; при правке API-схем — `export_openapi.py` + `pnpm gen:api`; снять `test.fail()` из A1/A3, если задача закрывает его id; изменился вид экрана — обновить эталон A2 и посмотреть глазами.
+Правила для каждой задачи: TDD (тест падает до правки); бэкенд — `python-best-practices`, фронт — `telegram-mini-app-skill` + `web:react-next`; снять `KNOWN`/`test.fail` в e2e, если задача закрывает id; изменился вид экрана — обновить эталон `pnpm e2e:visual --update-snapshots` и посмотреть глазами. Мелочи (DES-1, SEC-1, ARCH-1/2, PT-1, DEF-2…6, PERF-3) — не делаем, остаются в таблице.
+
+- [ ] **B1 · PERF-1 gzip.** `api/app.py::create_app` — `app.add_middleware(GZipMiddleware, minimum_size=1000)` (Starlette). Тест `tests/api/test_server.py::test_responses_are_gzipped`: `/api/i18n/uk` и файл из `/assets/` с `Accept-Encoding: gzip` → `content-encoding == "gzip"`. Снять `test.fail` в `e2e/perf.spec.ts`, замер < 2 с. Коммит `perf(api): сжатие ответов gzip`.
+- [ ] **B2 · PERF-2 кэш картинок.** `api/static.py::spa_fallback`: найденный файл, кроме `index.html`, — `Cache-Control: public, max-age=86400`; `index.html` — `no-cache`. Тест там же: `/img/x.webp` → `max-age=86400`, `/` и неизвестный путь → `no-cache`. Коммит `perf(api): кэш картинок на сутки`.
+- [ ] **B3 · A11Y-1…5 (CSS).** FAQ `summary`, `label` галочек настроек, `.home-verse__ref` — `min-height: 44px` (флекс по центру); `a { color: var(--color-accent) }` в `theme.css`; убрать `opacity: 0.8` у `.profile__muted`. Тест — `e2e/a11y.spec.ts` (убрать строки `KNOWN`). Эталоны A2 обновить. Коммит `fix(webapp): контраст ссылок и подписей, цели 44 px`.
+- [ ] **B4 · A11Y-6 lang.** При загрузке `me` — `document.documentElement.lang = me.lang` (в `useMe` или корне `App`). vitest: после ответа `/api/me` с `lang: 'es'` у `<html>` `lang="es"`. Коммит `fix(webapp): язык документа по языку пользователя`.
+- [ ] **B5 · DEF-1 бот-ИИ.** `handlers/ai_pastor.py`: экранировать `html.escape(result.answer)` (заглушка `fallback_message` уже HTML — её не трогать). Тест `tests/handlers/test_ai_pastor_handler.py::test_answer_with_angle_brackets_is_escaped`: ответ `a < b & c` уходит как `a &lt; b &amp; c`. Коммит `fix(ai): ответ модели в боте экранируется`.
 
 ## Часть C. Финал
 
