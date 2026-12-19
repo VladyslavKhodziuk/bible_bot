@@ -108,7 +108,7 @@ E2E in CI sets `E2E_PYTHON` (interpreter for `scripts/e2e_server.py`; default `.
 1. `init_db()` creates SQLAlchemy tables (`Base.metadata.create_all` — adds tables only, never alters columns).
 2. `run_migrations()` applies one-shot SQL migrations that can't be expressed in `create_all` (e.g. backfilling new column defaults onto existing rows). See "Migrations" below.
 3. `BibleService.load()`, `TopicService.load()`, `PlanService.load()`, `PrayerService.load()` read all YAML/JSON data files into class-level in-memory caches — loaded **once at startup**, shared across requests.
-4. `AlertService.init(bot)` stashes the `Bot` so any code (services, scheduler, middleware) can DM admins without passing `bot` around.
+4. `AlertService.init(bot)` stashes the `Bot` so any code (services, scheduler, middleware) can DM admins without passing `bot` around. It runs **first**, before `init_db()`/`run_migrations()` (creating `Bot` makes no network call), so a migration that refuses to run (e.g. duplicate active plans) can alert admins.
 5. `AnalyticsMiddleware` is registered as an **outer** middleware on `dp.update` — it sees every update, does throttling, records analytics, converts handler exceptions into admin alerts before re-raising, and resets the freetext strike counter on any successful interaction.
 6. `set_bot_commands(bot)` and `bot_meta.prewarm(bot)` run best-effort (network blips at boot don't block startup).
 7. Every handler module's `router` is `include_router()`ed on a single `Dispatcher`. **Order matters** (see below).

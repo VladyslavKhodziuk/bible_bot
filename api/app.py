@@ -88,7 +88,7 @@ def create_app(*, static_dir: Path | None = None) -> FastAPI:
     app.include_router(bible.router, prefix="/api")
     app.include_router(topics.router, prefix="/api", dependencies=[Depends(throttle)])
     app.include_router(bookmarks.router, prefix="/api", dependencies=[Depends(throttle)])
-    app.include_router(home.router, prefix="/api", dependencies=[Depends(throttle)])
+    app.include_router(home.router, prefix="/api")
     app.include_router(i18n.router, prefix="/api")
     app.add_middleware(ApiObservabilityMiddleware)
     if static_dir is not None and static_dir.is_dir():

@@ -61,7 +61,7 @@
 
 ## Задача 4 — API планов (Sonnet)
 
-Файлы: `api/routers/plans.py`, `api/schemas.py`, `api/app.py` (роутер с `throttle`), `tests/api/test_plans.py`, затем `scripts/export_openapi.py` + `pnpm gen:api`.
+Файлы: `api/routers/plans.py`, `api/schemas.py`, `api/app.py` (роутер без `throttle`, кроме `complete-day`/`start` — уточнить у владельца), `tests/api/test_plans.py`, затем `scripts/export_openapi.py` + `pnpm gen:api`.
 
 | Метод | Путь | Ответ |
 |---|---|---|

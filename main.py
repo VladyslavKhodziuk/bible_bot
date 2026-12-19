@@ -49,6 +49,14 @@ async def main():
         DATA_DIR, os.getenv("BOT_DATA_DIR"), os.getenv("RAILWAY_ENVIRONMENT"),
     )
 
+    # Bot создаётся без сетевых запросов. AlertService получает его до миграций,
+    # чтобы алерт миграции (например, дубли активных планов) дошёл до админов.
+    bot = Bot(
+        token=BOT_TOKEN,
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML)
+    )
+    AlertService.init(bot)
+
     await init_db()
     await run_migrations()
     logger.info("База данных готова")
@@ -58,14 +66,7 @@ async def main():
     PlanService.load()
     PrayerService.load()
 
-    bot = Bot(
-        token=BOT_TOKEN,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML)
-    )
     dp = Dispatcher()
-
-    # Алерты админу о сбоях — сохраняем bot, чтобы notify работал отовсюду
-    AlertService.init(bot)
 
     # Сверка с прошлым стартом: алерт в админ-чат, если БД пуста после рестарта
     # (Volume отвалился). Вызываем после AlertService.init, чтобы алерт ушёл.

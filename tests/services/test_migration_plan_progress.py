@@ -141,3 +141,16 @@ async def test_fresh_schema_enforces_one_active_per_plan(sentinel: Path, alert: 
     await _insert(2, "nt_30", "active", "2026-01-01 10:00:00")  # другой юзер — можно
     with pytest.raises(IntegrityError):
         await _insert(1, "nt_30", "active", "2026-01-02 10:00:00")
+
+
+async def test_init_db_on_old_table_with_dupes_does_not_crash(
+    sentinel: Path, alert: AsyncMock
+) -> None:
+    """create_all не трогает существующую таблицу: индекс не создаётся, старт не падает."""
+    await _old_table()
+    await _insert(1, "nt_30", "active", "2026-01-01 10:00:00")
+    await _insert(1, "nt_30", "active", "2026-01-02 10:00:00")
+    await database.init_db()
+    assert not await _has_index()
+    await run_migrations()
+    assert not await _has_index()

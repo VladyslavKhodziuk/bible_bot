@@ -167,6 +167,8 @@ async def test_api_starts_only_after_startup_checks(
         "verify_persistence",
     ):
         assert rec.calls.index(step) < serve_at, step
+    # Алерты миграций (дубли планов) уходят админам, только если бот уже передан AlertService.
+    assert rec.calls.index("AlertService.init") < rec.calls.index("run_migrations")
 
 
 async def test_server_not_built_if_db_empty_after_nonzero_sentinel(
