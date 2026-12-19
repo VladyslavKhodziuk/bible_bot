@@ -46,10 +46,17 @@ function audit(): Problem[] {
   for (const el of document.querySelectorAll('body *')) {
     const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())
     if (!hasText || !visible(el)) continue
+    // WCAG 1.4.3 exempts inactive controls.
+    if (el.closest(':disabled, [aria-disabled="true"]')) continue
     const cs = getComputedStyle(el)
     const bg = background(el)
     if (!bg) continue
-    const fg = blend(parse(cs.color), bg)
+    // `opacity` on the text or an ancestor fades the text too.
+    let opacity = 1
+    for (let e: Element | null = el; e; e = e.parentElement)
+      opacity *= Number(getComputedStyle(e).opacity)
+    const [r, g, b, a = 1] = parse(cs.color)
+    const fg = blend([r, g, b, a * opacity], bg)
     const [l1, l2] = [lum(fg), lum(bg)].sort((a, b) => b - a)
     const ratio = (l1 + 0.05) / (l2 + 0.05)
     const size = parseFloat(cs.fontSize)
@@ -76,6 +83,7 @@ const KNOWN: Record<string, { id: string; theme?: 'light' | 'dark' }> = {
   prayers: { id: 'A11Y-4', theme: 'dark' }, // prayer card link contrast 1.40:1
   profile: { id: 'A11Y-2' }, // notification checkbox labels are 24 px tall
   'profile-faq': { id: 'A11Y-1' }, // FAQ <summary> rows are 24 px tall
+  'profile-history': { id: 'A11Y-5', theme: 'light' }, // .profile__muted: muted color + opacity 0.8 = 3.72:1
 }
 
 for (const langCode of ['uk', 'es']) {
