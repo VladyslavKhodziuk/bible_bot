@@ -25,13 +25,17 @@ def _app_only(lang: str) -> set[str]:
     return {
         k
         for k in export_app_strings(lang)
-        if k.startswith("app.") and not k.startswith("app.bible.")
+        if k.startswith("app.") and not k.startswith(("app.bible.", "app.home."))
     }
 
 
 def _all_keys(lang: str) -> set[str]:
     # у en/es другие формы множественного числа
-    return {k for k in export_app_strings(lang) if not k.startswith("app.bible.chapters_")}
+    return {
+        k
+        for k in export_app_strings(lang)
+        if not k.startswith(("app.bible.chapters_", "app.home.days_"))
+    }
 
 
 @pytest.mark.parametrize("lang", _LANGS)
@@ -97,3 +101,16 @@ def test_export_size_under_60kb(lang: str) -> None:
     import json
 
     assert len(json.dumps(export_app_strings(lang), ensure_ascii=False).encode()) < 60_000
+
+
+_HOME_KEYS = {
+    "continue_title", "continue_plan", "continue_position", "continue_cta",
+    "verse_title", "verse_bookmark", "verse_bookmarked", "verse_share", "wisdom_title",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_home_keys_present(lang: str) -> None:
+    got = {k[len("app.home.") :] for k in export_app_strings(lang) if k.startswith("app.home.")}
+    forms = {f"days_{f}" for f in _PLURAL.get(lang, ("one", "few", "many", "other"))}
+    assert got == _HOME_KEYS | forms
