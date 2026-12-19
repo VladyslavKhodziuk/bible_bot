@@ -45,7 +45,7 @@
 
 .pastor__composer {
   position: sticky;
-  bottom: calc(var(--tap-min) + var(--space-3) + env(safe-area-inset-bottom));
+  bottom: var(--tabbar-space);
   padding: var(--space-2) 0;
   background: var(--color-bg);
 }

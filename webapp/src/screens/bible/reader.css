@@ -108,10 +108,10 @@
   font: inherit;
 }
 
-/* sits right above the fixed tab bar, which already respects the bottom safe area */
+/* sits right above the floating tab bar */
 .reader__bar {
   position: fixed;
-  inset: auto 0 calc(var(--tap-min) + var(--space-2) + 1px + env(safe-area-inset-bottom)) 0;
+  inset: auto 0 calc(var(--tabbar-space) + var(--space-2)) 0;
   display: flex;
   max-width: 640px;
   margin: 0 auto;
