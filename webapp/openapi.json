@@ -1,6 +1,144 @@
 {
   "components": {
     "schemas": {
+      "BookOut": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "chapters": {
+            "title": "Chapters",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "testament": {
+            "enum": [
+              "ot",
+              "nt",
+              "dc"
+            ],
+            "title": "Testament",
+            "type": "string"
+          }
+        },
+        "required": [
+          "abbrev",
+          "name",
+          "testament",
+          "chapters"
+        ],
+        "title": "BookOut",
+        "type": "object"
+      },
+      "BooksOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BookOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "BooksOut",
+        "type": "object"
+      },
+      "ChapterOut": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "book_name": {
+            "title": "Book Name",
+            "type": "string"
+          },
+          "bookmarks": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Bookmarks",
+            "type": "object"
+          },
+          "chapter": {
+            "title": "Chapter",
+            "type": "integer"
+          },
+          "chapters_in_book": {
+            "title": "Chapters In Book",
+            "type": "integer"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChapterRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prev": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChapterRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "translation": {
+            "title": "Translation",
+            "type": "string"
+          },
+          "verses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Verses",
+            "type": "array"
+          }
+        },
+        "required": [
+          "translation",
+          "abbrev",
+          "book_name",
+          "chapter",
+          "chapters_in_book",
+          "verses",
+          "prev",
+          "next",
+          "bookmarks"
+        ],
+        "title": "ChapterOut",
+        "type": "object"
+      },
+      "ChapterRefOut": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "chapter": {
+            "title": "Chapter",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "abbrev",
+          "chapter"
+        ],
+        "title": "ChapterRefOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -70,6 +208,58 @@
         "title": "MeOut",
         "type": "object"
       },
+      "SettingsIn": {
+        "properties": {
+          "translation": {
+            "title": "Translation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "translation"
+        ],
+        "title": "SettingsIn",
+        "type": "object"
+      },
+      "TranslationOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name_key": {
+            "title": "Name Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name_key"
+        ],
+        "title": "TranslationOut",
+        "type": "object"
+      },
+      "TranslationsOut": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TranslationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "items"
+        ],
+        "title": "TranslationsOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -118,6 +308,181 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/bible/translations": {
+      "get": {
+        "operationId": "translations_api_bible_translations_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Translations"
+      }
+    },
+    "/api/bible/{translation}/books": {
+      "get": {
+        "operationId": "books_api_bible__translation__books_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "translation",
+            "required": true,
+            "schema": {
+              "title": "Translation",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Books"
+      }
+    },
+    "/api/bible/{translation}/{abbrev}/{chapter}": {
+      "get": {
+        "operationId": "chapter_api_bible__translation___abbrev___chapter__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "translation",
+            "required": true,
+            "schema": {
+              "title": "Translation",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "abbrev",
+            "required": true,
+            "schema": {
+              "maxLength": 10,
+              "title": "Abbrev",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chapter",
+            "required": true,
+            "schema": {
+              "title": "Chapter",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chapter"
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -227,6 +592,62 @@
           }
         },
         "summary": "Get Me"
+      }
+    },
+    "/api/me/settings": {
+      "patch": {
+        "operationId": "patch_settings_api_me_settings_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Settings"
       }
     }
   }
