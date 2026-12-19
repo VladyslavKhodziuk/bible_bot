@@ -293,6 +293,7 @@ app:
     search_truncated: "Showing the first results. Narrow your query."
     search_empty: "Nothing found"
     search_min: "Enter at least 2 characters"
+    search_all: "Whole Bible"
     translation_missing_book: "This translation does not have that book. Pick another."
     counter_progress_toast: "Day with the Word counted"
     counter_close: "Close"

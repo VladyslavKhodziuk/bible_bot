@@ -57,7 +57,7 @@ export function useSearch(q: string, translation: string, testament: 'ot' | 'nt'
   if (testament) params.set('testament', testament)
   return useQuery({
     queryKey: ['search', q, translation, testament],
-    queryFn: () => apiFetch<SearchOut>(`/api/bible/search?${params}`),
+    queryFn: ({ signal }) => apiFetch<SearchOut>(`/api/bible/search?${params}`, { signal }),
     enabled: q.length >= 2,
   })
 }

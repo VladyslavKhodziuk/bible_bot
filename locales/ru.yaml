@@ -300,6 +300,7 @@ app:
     search_truncated: "Показаны первые результаты. Уточни запрос."
     search_empty: "Ничего не найдено"
     search_min: "Введи минимум 2 символа"
+    search_all: "Вся Библия"
     translation_missing_book: "В этом переводе нет такой книги. Выбери другую."
     counter_progress_toast: "День со Словом засчитан"
     counter_close: "Закрыть"

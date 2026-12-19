@@ -242,6 +242,7 @@ app:
     search_truncated: "Показано перші результати. Уточни запит."
     search_empty: "Нічого не знайдено"
     search_min: "Введи щонайменше 2 символи"
+    search_all: "Вся Біблія"
     translation_missing_book: "У цьому перекладі немає такої книги. Обери іншу."
     counter_progress_toast: "День зі Словом зараховано"
     counter_close: "Закрити"

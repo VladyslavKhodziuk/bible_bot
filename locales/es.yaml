@@ -295,6 +295,7 @@ app:
     search_truncated: "Se muestran los primeros resultados. Afina la búsqueda."
     search_empty: "No se encontró nada"
     search_min: "Escribe al menos 2 caracteres"
+    search_all: "Toda la Biblia"
     translation_missing_book: "Esta traducción no tiene ese libro. Elige otro."
     counter_progress_toast: "Día con la Palabra contado"
     counter_close: "Cerrar"
