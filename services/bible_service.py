@@ -546,6 +546,7 @@ class BibleService:
             query: str,
             translation: str,
             max_results: int = 200,
+            testament: str | None = None,
     ) -> list[dict]:
         """
         Поиск стихов по тексту в указанном переводе.
@@ -553,6 +554,7 @@ class BibleService:
         query: строка для поиска (регистронезависимо)
         translation: код перевода (например, ru_synodal)
         max_results: ограничение для защиты от слишком частых слов ("и", "на")
+        testament: 'ot'/'nt'/None; применяется до лимита, чтобы лимит считался внутри завета
 
         Возвращает список стихов:
             [{"abbrev": "gn", "chapter": 1, "verse": 1, "text": "..."}]
@@ -569,6 +571,8 @@ class BibleService:
         results = []
         for book in bible:
             abbrev = book["abbrev"]
+            if testament and cls._books_meta.get(abbrev, {}).get("testament") != testament:
+                continue
             for chapter_idx, chapter_verses in enumerate(book["chapters"]):
                 for verse_idx, text in enumerate(chapter_verses):
                     if query_clean in text.lower():
