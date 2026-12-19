@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from services.bible_service import TRANSLATIONS
 from services.counter_display import CounterKind
@@ -203,3 +203,74 @@ class HomeOut(BaseModel):
     verse: HomeVerseOut
     wisdom: HomeWisdomOut | None
     resume: Annotated[ResumePlanOut | ResumePositionOut | None, Field(discriminator="kind")]
+
+
+class ReadingRefOut(BaseModel):
+    abbrev: str
+    book_name: str
+    chapter: int
+
+
+class PlanOut(BaseModel):
+    id: str
+    name: str
+    emoji: str
+    days: int
+    cover: str
+    active_progress_id: int | None
+
+
+class PlanDayOut(BaseModel):
+    day: int
+    readings: list[ReadingRefOut]
+
+
+class PlanDetailOut(PlanOut):
+    description: str
+    first_days: list[PlanDayOut]
+
+
+class ProgressOut(BaseModel):
+    id: int
+    plan_id: str
+    name: str
+    emoji: str
+    cover: str
+    status: Literal["active", "completed", "abandoned"]
+    day: int
+    total_days: int
+    percent: int
+    completed_today: bool
+    today_readings: list[ReadingRefOut]
+    finish_estimate: date
+    notification_enabled: bool
+    notification_time: str
+
+
+class PlansOut(BaseModel):
+    active: list[ProgressOut]
+    catalog: list[PlanOut]
+    max_active: int
+
+
+class CompleteDayOut(BaseModel):
+    result: Literal["completed", "plan_finished", "already_today"]
+    milestone: int | None
+    progress: ProgressOut
+    reading_days: int
+    kind: CounterKind | None
+    counter_milestone: int | None
+
+
+_HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class NotificationIn(BaseModel):
+    enabled: bool | None = None
+    time: Annotated[str, Field(pattern=_HHMM)] | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> "NotificationIn":
+        if self.enabled is None and self.time is None:
+            raise ValueError("enabled or time is required")
+        return self

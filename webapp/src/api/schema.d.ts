@@ -230,6 +230,125 @@ export interface paths {
         patch: operations["patch_settings_api_me_settings_patch"];
         trace?: never;
     };
+    "/api/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Plans */
+        get: operations["list_plans_api_plans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/progress/{progress_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Progress */
+        get: operations["get_progress_api_plans_progress__progress_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/progress/{progress_id}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abandon */
+        post: operations["abandon_api_plans_progress__progress_id__abandon_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/progress/{progress_id}/complete-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Day */
+        post: operations["complete_day_api_plans_progress__progress_id__complete_day_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/progress/{progress_id}/notification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set Notification */
+        patch: operations["set_notification_api_plans_progress__progress_id__notification_patch"];
+        trace?: never;
+    };
+    "/api/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["get_plan_api_plans__plan_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{plan_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Plan */
+        post: operations["start_plan_api_plans__plan_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topics": {
         parameters: {
             query?: never;
@@ -366,6 +485,23 @@ export interface components {
             /** Chapter */
             chapter: number;
         };
+        /** CompleteDayOut */
+        CompleteDayOut: {
+            /** Counter Milestone */
+            counter_milestone: number | null;
+            /** Kind */
+            kind: ("onboarding" | "milestone" | "progress") | null;
+            /** Milestone */
+            milestone: number | null;
+            progress: components["schemas"]["ProgressOut"];
+            /** Reading Days */
+            reading_days: number;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "completed" | "plan_finished" | "already_today";
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -436,6 +572,100 @@ export interface components {
             /** Translation */
             translation: string;
         };
+        /** NotificationIn */
+        NotificationIn: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Time */
+            time?: string | null;
+        };
+        /** PlanDayOut */
+        PlanDayOut: {
+            /** Day */
+            day: number;
+            /** Readings */
+            readings: components["schemas"]["ReadingRefOut"][];
+        };
+        /** PlanDetailOut */
+        PlanDetailOut: {
+            /** Active Progress Id */
+            active_progress_id: number | null;
+            /** Cover */
+            cover: string;
+            /** Days */
+            days: number;
+            /** Description */
+            description: string;
+            /** Emoji */
+            emoji: string;
+            /** First Days */
+            first_days: components["schemas"]["PlanDayOut"][];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Active Progress Id */
+            active_progress_id: number | null;
+            /** Cover */
+            cover: string;
+            /** Days */
+            days: number;
+            /** Emoji */
+            emoji: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PlansOut */
+        PlansOut: {
+            /** Active */
+            active: components["schemas"]["ProgressOut"][];
+            /** Catalog */
+            catalog: components["schemas"]["PlanOut"][];
+            /** Max Active */
+            max_active: number;
+        };
+        /** ProgressOut */
+        ProgressOut: {
+            /** Completed Today */
+            completed_today: boolean;
+            /** Cover */
+            cover: string;
+            /** Day */
+            day: number;
+            /** Emoji */
+            emoji: string;
+            /**
+             * Finish Estimate
+             * Format: date
+             */
+            finish_estimate: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Notification Enabled */
+            notification_enabled: boolean;
+            /** Notification Time */
+            notification_time: string;
+            /** Percent */
+            percent: number;
+            /** Plan Id */
+            plan_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "completed" | "abandoned";
+            /** Today Readings */
+            today_readings: components["schemas"]["ReadingRefOut"][];
+            /** Total Days */
+            total_days: number;
+        };
         /** ReadIn */
         ReadIn: {
             /** Abbrev */
@@ -460,6 +690,15 @@ export interface components {
             milestone: number | null;
             /** Reading Days */
             reading_days: number;
+        };
+        /** ReadingRefOut */
+        ReadingRefOut: {
+            /** Abbrev */
+            abbrev: string;
+            /** Book Name */
+            book_name: string;
+            /** Chapter */
+            chapter: number;
         };
         /** ResumePlanOut */
         ResumePlanOut: {
@@ -1076,6 +1315,237 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plans_api_plans_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlansOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_progress_api_plans_progress__progress_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                progress_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abandon_api_plans_progress__progress_id__abandon_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                progress_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_day_api_plans_progress__progress_id__complete_day_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                progress_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompleteDayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_notification_api_plans_progress__progress_id__notification_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                progress_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan_api_plans__plan_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_plan_api_plans__plan_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressOut"];
                 };
             };
             /** @description Validation Error */
