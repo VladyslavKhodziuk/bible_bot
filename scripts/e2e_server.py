@@ -32,9 +32,9 @@ os.environ["THROTTLE_MAX_EVENTS"] = "1000"
 import uvicorn  # noqa: E402
 
 import models  # noqa: E402,F401  (регистрирует таблицы)
+import services.ai_pastor_service as ai_pastor_service  # noqa: E402
 from api.app import create_app  # noqa: E402
 from database import engine, init_db, run_migrations  # noqa: E402
-import services.ai_pastor_service as ai_pastor_service  # noqa: E402
 from services.bible_service import BibleService  # noqa: E402
 from services.plan_service import PlanService  # noqa: E402
 from services.prayer_service import PrayerService  # noqa: E402
