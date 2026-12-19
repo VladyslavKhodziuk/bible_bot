@@ -198,6 +198,17 @@ settings:
     ru_erv: "Современный перевод (ERV)"
     ru_bti: "Перевод Кулакова"
     ru_desp: "Десницкий (Новый Завет)"
+    en_kjv: "King James Version (KJV)"
+    en_asv: "American Standard Version (ASV)"
+    en_web: "World English Bible (WEB)"
+    es_rvr: "Reina-Valera Antigua (1909)"
+    es_rvr1865: "Reina-Valera (1865)"
+    es_torres: "Biblia Torres Amat (1825)"
+    es_sagradas: "Sagradas Escrituras 1569"
+    uk_ogienko: "Огієнко"
+    uk_kulish: "Куліш"
+    uk_turkoniak: "Турконяк"
+    uk_khomenko: "Хоменко"
 
 read:
   choose_testament: "<b>📖 Читать Библию</b>\n\n<i>Открой Слово — оно знает, что тебе сегодня нужно.</i>\n\nС чего начнём?"

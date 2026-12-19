@@ -28,12 +28,8 @@ def _app_only(lang: str) -> set[str]:
 
 
 def _all_keys(lang: str) -> set[str]:
-    # у en/es другие формы множественного числа; названия переводов зависят от языка
-    return {
-        k
-        for k in export_app_strings(lang)
-        if not k.startswith("translation_names.") and not k.startswith("app.bible.chapters_")
-    }
+    # у en/es другие формы множественного числа
+    return {k for k in export_app_strings(lang) if not k.startswith("app.bible.chapters_")}
 
 
 @pytest.mark.parametrize("lang", _LANGS)
@@ -85,13 +81,12 @@ def test_bible_keys_present(lang: str) -> None:
 
 @pytest.mark.parametrize("lang", _LANGS)
 def test_counter_and_translation_names_exported(lang: str) -> None:
-    from services.bible_service import BibleService
+    from services.bible_service import TRANSLATIONS
 
     data = export_app_strings(lang)
     assert any(k.startswith("counter.") for k in data)
-    BibleService.load()
-    for code in BibleService.get_translations_for_lang(lang):
-        assert f"translation_names.{code}" in data, code
+    for code in TRANSLATIONS:
+        assert data.get(f"translation_names.{code}"), code
 
 
 @pytest.mark.parametrize("lang", _LANGS)
