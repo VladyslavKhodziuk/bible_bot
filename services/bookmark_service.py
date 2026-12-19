@@ -1,4 +1,4 @@
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 
 from database import async_session
 from models import Bookmark
@@ -23,7 +23,7 @@ class BookmarkService:
         передаёт → NULL, номер стиха такой закладки не пересчитывается.
         None — если достигнут лимит MAX_BOOKMARKS (новую не сохраняем).
         """
-        existing = await BookmarkService.get(user_id, abbrev, chapter, verse)
+        existing = await BookmarkService.get(user_id, abbrev, chapter, verse, translation)
         if existing:
             return existing
 
@@ -59,19 +59,26 @@ class BookmarkService:
             return result.rowcount > 0
 
     @staticmethod
-    async def get(user_id: int, abbrev: str, chapter: int, verse: int) -> Bookmark | None:
-        """Получить конкретную закладку."""
-        async with async_session() as session:
-            result = await session.execute(
-                select(Bookmark)
-                .where(
-                    Bookmark.user_id == user_id,
-                    Bookmark.abbrev == abbrev,
-                    Bookmark.chapter == chapter,
-                    Bookmark.verse == verse,
-                )
-                .order_by(Bookmark.id)
+    async def get(
+        user_id: int, abbrev: str, chapter: int, verse: int, translation: str | None = None
+    ) -> Bookmark | None:
+        """Получить конкретную закладку.
+
+        translation=None — в любом переводе (как у бота); строка — в этом переводе
+        или закладка бота без перевода (NULL): её экран главы показывает в любом переводе.
+        """
+        query = select(Bookmark).where(
+            Bookmark.user_id == user_id,
+            Bookmark.abbrev == abbrev,
+            Bookmark.chapter == chapter,
+            Bookmark.verse == verse,
+        )
+        if translation is not None:
+            query = query.where(
+                or_(Bookmark.translation == translation, Bookmark.translation.is_(None))
             )
+        async with async_session() as session:
+            result = await session.execute(query.order_by(Bookmark.id))
             return result.scalars().first()
 
     @staticmethod

@@ -81,6 +81,17 @@ async def test_duplicate_returns_existing(client: httpx.AsyncClient) -> None:
     assert await _rows() == 1
 
 
+async def test_same_verse_in_other_translation_is_not_duplicate(
+    client: httpx.AsyncClient,
+) -> None:
+    await _post(client)
+    other = await _post(client, translation="en_kjv")
+    assert other.status_code == 201
+    assert await _rows() == 2
+    assert (await _post(client, translation="en_kjv")).status_code == 200
+    assert await _rows() == 2
+
+
 async def test_limit_exceeded(client: httpx.AsyncClient) -> None:
     await client.get("/api/me", headers=H)
     await _insert(42, MAX_BOOKMARKS)

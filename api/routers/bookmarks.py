@@ -42,7 +42,9 @@ async def create_bookmark(
 ) -> BookmarkOut:
     if BibleService.get_verse(body.abbrev, body.chapter, body.verse, body.translation) is None:
         raise NotFound
-    existing = await BookmarkService.get(user.tg_id, body.abbrev, body.chapter, body.verse)
+    existing = await BookmarkService.get(
+        user.tg_id, body.abbrev, body.chapter, body.verse, body.translation
+    )
     if existing is not None:
         response.status_code = status.HTTP_200_OK
         return _out(existing, user)

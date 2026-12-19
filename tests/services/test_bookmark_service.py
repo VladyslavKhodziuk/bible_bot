@@ -33,13 +33,24 @@ async def test_add_without_translation_is_null() -> None:
     assert bm.translation is None
 
 
-async def test_add_duplicate_returns_existing() -> None:
+async def test_add_duplicate_is_same_verse_same_translation() -> None:
     await _user()
     first = await BookmarkService.add(TG, "jn", 3, 16, translation="en_kjv")
-    second = await BookmarkService.add(TG, "jn", 3, 16, translation="ru_synodal")
-    assert first is not None and second is not None
-    assert second.id == first.id
-    assert second.translation == "en_kjv"
+    again = await BookmarkService.add(TG, "jn", 3, 16, translation="en_kjv")
+    other = await BookmarkService.add(TG, "jn", 3, 16, translation="ru_synodal")
+    bot = await BookmarkService.add(TG, "jn", 3, 16)  # бот: любой перевод = дубль
+    assert first is not None and again is not None and other is not None and bot is not None
+    assert again.id == first.id
+    assert other.id != first.id and other.translation == "ru_synodal"
+    assert bot.id == first.id
+    assert await BookmarkService.count_for_user(TG) == 2
+
+
+async def test_bot_bookmark_without_translation_matches_any() -> None:
+    await _user()
+    bot = await BookmarkService.add(TG, "jn", 3, 16)
+    app = await BookmarkService.add(TG, "jn", 3, 16, translation="en_kjv")
+    assert bot is not None and app is not None and app.id == bot.id
     assert await BookmarkService.count_for_user(TG) == 1
 
 
