@@ -16,12 +16,12 @@ export function useBookmarks() {
   return useQuery({ queryKey: ['bookmarks'], queryFn: () => apiFetch<BookmarksOut>('/api/bookmarks') })
 }
 
-// A bookmark changes the list and the marks inside open chapters.
+// A bookmark changes the list, the marks inside open chapters and the verse-of-the-day button on Home.
 function useBookmarkMutation<V>(fn: (v: V) => Promise<unknown>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['bookmarks'] }), qc.invalidateQueries({ queryKey: ['chapter'] })]),
+    onSuccess: () => Promise.all(['bookmarks', 'chapter', 'home'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   })
 }
 

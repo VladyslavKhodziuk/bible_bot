@@ -125,3 +125,19 @@ test('API error shows a retry screen', async () => {
   await screen.findByText('Щось пішло не так')
   expect(screen.getByRole('alert')).toBeInTheDocument()
 })
+
+test('bookmark state follows fresh data: home is refetched after a bookmark change', async () => {
+  let homeCalls = 0
+  server.use(
+    http.get('/api/i18n/:lang', () => HttpResponse.json(dict)),
+    http.get('/api/home', () => {
+      homeCalls += 1
+      return HttpResponse.json({ verse: { ...verse, bookmark_id: homeCalls > 1 ? 7 : null }, wisdom, resume: null })
+    }),
+    http.post('/api/bookmarks', () => HttpResponse.json({ id: 7 }, { status: 201 })),
+  )
+  renderHome()
+  await userEvent.click(await screen.findByRole('button', { name: 'У закладки' }))
+  await waitFor(() => expect(homeCalls).toBe(2))
+  expect(screen.getByRole('button', { name: 'У закладках' })).toBeDisabled()
+})
