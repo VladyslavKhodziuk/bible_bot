@@ -134,3 +134,11 @@ async def test_static_dir_not_a_directory_is_ignored(tmp_path: Path) -> None:
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         r = await c.get("/plans")
     assert r.status_code == 404
+
+
+async def test_responses_are_gzipped(dist: Path, static_client: httpx.AsyncClient) -> None:
+    (dist / "assets" / "big-abc.js").write_text("console.log('bible way');\n" * 400)
+    r = await static_client.get("/assets/big-abc.js", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200
+    assert r.headers["content-encoding"] == "gzip"
+    assert r.text.startswith("console.log")  # httpx распаковывает сам

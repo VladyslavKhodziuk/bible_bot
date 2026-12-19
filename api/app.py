@@ -5,6 +5,7 @@ from pathlib import Path
 from aiogram import Bot
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -111,6 +112,8 @@ def create_app(*, static_dir: Path | None = None, bot: Bot | None = None) -> Fas
     app.include_router(ai.router, prefix="/api")
     app.include_router(i18n.router, prefix="/api")
     app.add_middleware(ApiObservabilityMiddleware)
+    # JS бандл ~410 КБ и JSON глав без сжатия — +1 с на среднем телефоне (аудит этапа 7, PERF-1).
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
     if static_dir is not None and static_dir.is_dir():
         mount_static(app, static_dir)
     return app

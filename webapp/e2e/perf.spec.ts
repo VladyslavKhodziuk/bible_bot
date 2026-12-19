@@ -20,7 +20,6 @@ async function midPhone(page: Page) {
 }
 
 test('home is interactive under 2s on a mid phone', async ({ tgPage: page }) => {
-  test.fail(true, 'PERF-1: no gzip, ~3.0 s (docs/audit/2026-12-19-stage-7-findings.md)')
   await midPhone(page)
   const start = Date.now()
   await page.goto('/')
