@@ -74,11 +74,11 @@ async def test_missing_asset_is_404_not_index(static_client: httpx.AsyncClient) 
     assert INDEX not in r.text
 
 
-async def test_root_file_is_served_no_cache(static_client: httpx.AsyncClient) -> None:
+async def test_root_file_is_served_with_day_cache(static_client: httpx.AsyncClient) -> None:
     r = await static_client.get("/favicon.svg")
     assert r.status_code == 200
     assert r.text == "<svg/>"
-    assert r.headers["cache-control"] == "no-cache"
+    assert r.headers["cache-control"] == "public, max-age=86400"
 
 
 @pytest.mark.parametrize(
@@ -142,3 +142,13 @@ async def test_responses_are_gzipped(dist: Path, static_client: httpx.AsyncClien
     assert r.status_code == 200
     assert r.headers["content-encoding"] == "gzip"
     assert r.text.startswith("console.log")  # httpx распаковывает сам
+
+
+async def test_public_files_are_cached_for_a_day(
+    dist: Path, static_client: httpx.AsyncClient
+) -> None:
+    r = await static_client.get("/favicon.svg")
+    assert r.headers["cache-control"] == "public, max-age=86400"
+    for path in ("/", "/index.html", "/plans"):
+        r = await static_client.get(path)
+        assert r.headers["cache-control"] == "no-cache"
