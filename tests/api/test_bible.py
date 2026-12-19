@@ -1,9 +1,11 @@
+from datetime import datetime
+
 import httpx
 import pytest
 from sqlalchemy import func, select
 
 from database import async_session
-from models import ChapterRead, ReadingPosition, User
+from models import Bookmark, ChapterRead, ReadingPosition, User
 from services.bible_service import BibleService
 from services.bookmark_service import BookmarkService
 from services.user_service import UserService
@@ -153,3 +155,15 @@ async def test_validation_errors(client: httpx.AsyncClient) -> None:
 )
 async def test_requires_auth(client: httpx.AsyncClient, path: str) -> None:
     assert (await client.get(path)).status_code == 401
+
+
+async def test_duplicate_bookmarks_on_verse_newest_wins(client: httpx.AsyncClient) -> None:
+    await client.get("/api/me", headers=H)
+    async with async_session() as s:
+        old = Bookmark(user_id=42, abbrev="gn", chapter=1, verse=1, created_at=datetime(2020, 1, 1))
+        new = Bookmark(user_id=42, abbrev="gn", chapter=1, verse=1, created_at=datetime(2021, 1, 1))
+        s.add_all([old, new])
+        await s.commit()
+        new_id = new.id
+    r = await client.get("/api/bible/ru_synodal/gn/1", headers=H)
+    assert r.json()["bookmarks"] == {"1": new_id}

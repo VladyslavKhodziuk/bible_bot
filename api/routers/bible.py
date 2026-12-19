@@ -152,7 +152,7 @@ async def chapter(
         if bm.translation:
             ch, v = BibleService.convert_ref(abbrev, ch, v, bm.translation, translation)
         if ch == chapter:
-            marks[v] = bm.id
+            marks.setdefault(v, bm.id)  # список свежими сверху: дубль — новейшая
 
     response.headers["Cache-Control"] = "private, max-age=300"
     return ChapterOut(

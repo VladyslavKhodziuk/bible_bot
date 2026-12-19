@@ -1,6 +1,7 @@
-from typing import Literal
+from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field
 
 from services.bible_service import TRANSLATIONS
 from services.counter_display import CounterKind
@@ -22,15 +23,18 @@ class MeOut(BaseModel):
     chapters_read: int
 
 
-class SettingsIn(BaseModel):
-    translation: str
+def _known_translation(v: str) -> str:
+    if v not in TRANSLATIONS:
+        raise ValueError("unknown translation")
+    return v
 
-    @field_validator("translation")
-    @classmethod
-    def _known(cls, v: str) -> str:
-        if v not in TRANSLATIONS:
-            raise ValueError("unknown translation")
-        return v
+
+KnownTranslation = Annotated[str, AfterValidator(_known_translation)]
+Note = Annotated[str | None, Field(max_length=500)]
+
+
+class SettingsIn(BaseModel):
+    translation: KnownTranslation
 
 
 class TranslationOut(BaseModel):
@@ -121,3 +125,33 @@ class TopicDetailOut(BaseModel):
     name: str
     intro: str
     verses: list[TopicVerseOut]
+
+
+class BookmarkIn(BaseModel):
+    translation: KnownTranslation
+    abbrev: str = Field(max_length=10)
+    chapter: int
+    verse: int = Field(ge=1)
+    note: Note = None
+
+
+class BookmarkNoteIn(BaseModel):
+    note: Note = None
+
+
+class BookmarkOut(BaseModel):
+    id: int
+    abbrev: str
+    book_name: str
+    chapter: int
+    verse: int
+    translation: str | None
+    note: str | None
+    text: str | None
+    created_at: datetime
+
+
+class BookmarksOut(BaseModel):
+    items: list[BookmarkOut]
+    total: int
+    max: int
