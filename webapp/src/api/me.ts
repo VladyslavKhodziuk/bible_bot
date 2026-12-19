@@ -5,7 +5,14 @@ import type { components } from './schema'
 export type MeOut = components['schemas']['MeOut']
 
 export function useMe(): UseQueryResult<MeOut> {
-  return useQuery({ queryKey: ['me'], queryFn: () => apiFetch<MeOut>('/api/me') })
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      const me = await apiFetch<MeOut>('/api/me')
+      document.documentElement.lang = me.lang // screen readers pick the pronunciation from it
+      return me
+    },
+  })
 }
 
 export function useUpdateTranslation() {
