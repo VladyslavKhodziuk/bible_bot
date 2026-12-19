@@ -25,7 +25,7 @@ test('Plans: start two, mark a day in each, counter grows once, limit at 3, Home
   await page.locator('a[href="/plans/nt_30"]').click()
   await page.locator('.plans__btn').click()
   await expect(page).toHaveURL(/\/plans\/progress\/\d+/)
-  await expect(page.locator('.progress progress')).toBeVisible()
+  await expect(page.locator('.progress__readings')).toBeVisible() // MainButton is wired once the plan has loaded
 
   // Mark the day: the screen switches to "all read for today" and the counter shows 1 day.
   await pressMainButton()
@@ -37,6 +37,7 @@ test('Plans: start two, mark a day in each, counter grows once, limit at 3, Home
   await page.locator('a[href="/plans/psalms_30"]').click()
   await page.locator('.plans__btn').click()
   await expect(page).toHaveURL(/\/plans\/progress\/\d+/)
+  await expect(page.locator('.progress__readings')).toBeVisible() // MainButton is wired once the plan has loaded
   await pressMainButton()
   await expect(page.locator('.progress').getByRole('status').first()).toBeVisible()
   expect((await (await api('get', '/api/plans')).json()).active.filter((p: { completed_today: boolean }) => p.completed_today)).toHaveLength(2)

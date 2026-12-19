@@ -200,3 +200,19 @@ async def test_resume_works_with_free_slot() -> None:
     await PlanService.abandon(U, progress_id=a.id)
     assert await PlanService.resume(U, a.id)
     assert len(await PlanService.list_active(U)) == 2
+
+
+async def test_concurrent_mark_day_advances_once() -> None:
+    """Двойной тап: два одновременных запроса засчитывают день один раз."""
+    import asyncio
+
+    a = await PlanService.activate(U, PLANS[0])
+    today = date(2026, 12, 19)
+    results = await asyncio.gather(
+        *(PlanService.mark_day_complete(U, today=today, progress_id=a.id) for _ in range(5)),
+        return_exceptions=True,
+    )
+    outcomes = sorted(r[0] for r in results if isinstance(r, tuple))
+    assert outcomes.count("completed") == 1
+    row = await _row(a.id)
+    assert row.current_day == 2 and row.completed_days == "[1]"

@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import yaml
-from sqlalchemy import select, delete, update
+from sqlalchemy import or_, select, delete, update
 from sqlalchemy.exc import IntegrityError
 
 from database import async_session
@@ -258,15 +258,31 @@ class PlanService:
         if today is None:
             today = date.today()
 
-        async with async_session() as session:
-            progress = (
-                await session.execute(PlanService._active_query(user_id, progress_id).limit(1))
-            ).scalars().first()
-            if not progress:
-                return "no_active", 0, 0, None
+        target = await PlanService._one_active(user_id, progress_id)
+        if not target:
+            return "no_active", 0, 0, None
 
-            # Защита от мультикликов: один день = один клик
-            if progress.last_completion_date == today:
+        async with async_session() as session:
+            # Защита от мультикликов: один день = один клик. «Захват» дня — условный UPDATE
+            # первым оператором транзакции: SQLite выполняет записи по очереди, поэтому из
+            # двух одновременных запросов (двойной тап) день засчитает только один.
+            claimed = await session.execute(
+                update(PlanProgress)
+                .where(
+                    PlanProgress.id == target.id,
+                    PlanProgress.status == "active",
+                    or_(
+                        PlanProgress.last_completion_date.is_(None),
+                        PlanProgress.last_completion_date != today,
+                    ),
+                )
+                .values(last_completion_date=today, updated_at=utcnow())
+            )
+            progress = await session.get(PlanProgress, target.id)
+            if claimed.rowcount == 0 or progress is None:
+                # Значения читаем до rollback: после него атрибуты объекта просрочены.
+                if progress is None or progress.status != "active":
+                    return "no_active", 0, 0, None
                 plan = PlanService.get_plan(progress.plan_id)
                 total = plan.get("duration_days", 0) if plan else 0
                 return "already_today", progress.current_day, total, None
@@ -283,9 +299,6 @@ class PlanService:
                 completed.sort()
                 progress.completed_days = json.dumps(completed)
 
-            # Обновляем дату последнего отметки
-            progress.last_completion_date = today
-            progress.updated_at = utcnow()
             # Сбрасываем индекс чтения для следующего дня
             progress.current_reading_idx = 0
 

@@ -28,7 +28,7 @@ export function ProgressScreen() {
   const p = q.data
   const canMark = !!p && p.status === 'active' && !p.completed_today && !complete.isPending
   const mark = useCallback(() => complete.mutate(undefined, { onSuccess: (r) => { setLast(r); setCard(true) } }), [complete])
-  const native = useMainButton(t('app.plans.mark_done'), canMark, mark)
+  const native = useMainButton(t('app.plans.mark_done'), p?.status === 'active', canMark, mark)
 
   if (q.error instanceof ApiError && q.error.status === 404) return <Navigate to="/plans" replace />
   if (q.isError) return <ScreenError message={t('app.error.generic')} retryLabel={t('app.error.retry')} onRetry={() => void q.refetch()} />
