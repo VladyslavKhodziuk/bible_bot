@@ -142,7 +142,9 @@ async def test_foreign_bookmark_isolated(client: httpx.AsyncClient) -> None:
 
 
 async def test_nonexistent_id_404(client: httpx.AsyncClient) -> None:
-    assert (await client.patch("/api/bookmarks/9999", json={}, headers=H)).status_code == 404
+    assert (
+        await client.patch("/api/bookmarks/9999", json={"note": None}, headers=H)
+    ).status_code == 404
     assert (await client.delete("/api/bookmarks/9999", headers=H)).status_code == 404
 
 
@@ -175,3 +177,8 @@ async def test_text_none_when_verse_missing_in_current(client: httpx.AsyncClient
         s.add(Bookmark(user_id=42, abbrev="gn", chapter=1, verse=999))
         await s.commit()
     assert (await client.get("/api/bookmarks", headers=H)).json()["items"][0]["text"] is None
+
+
+async def test_patch_without_note_422(client: httpx.AsyncClient) -> None:
+    bm = (await _post(client, note="моё")).json()
+    assert (await client.patch(f"/api/bookmarks/{bm['id']}", json={}, headers=H)).status_code == 422

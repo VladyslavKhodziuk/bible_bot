@@ -91,6 +91,9 @@
             "title": "Note"
           }
         },
+        "required": [
+          "note"
+        ],
         "title": "BookmarkNoteIn",
         "type": "object"
       },

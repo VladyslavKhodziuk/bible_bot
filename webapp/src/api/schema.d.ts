@@ -278,7 +278,7 @@ export interface components {
         /** BookmarkNoteIn */
         BookmarkNoteIn: {
             /** Note */
-            note?: string | null;
+            note: string | null;
         };
         /** BookmarkOut */
         BookmarkOut: {

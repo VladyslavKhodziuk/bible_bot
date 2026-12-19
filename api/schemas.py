@@ -136,7 +136,7 @@ class BookmarkIn(BaseModel):
 
 
 class BookmarkNoteIn(BaseModel):
-    note: Note = None
+    note: Note
 
 
 class BookmarkOut(BaseModel):
