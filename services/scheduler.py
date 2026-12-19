@@ -25,6 +25,7 @@ from services.counter_display import (
 from services.analytics_service import AnalyticsService
 from services.alert_service import AlertService
 from services.ai_pastor_service import AIPastorService
+from services.prayer_request_service import PrayerRequestService
 from services.timezones import local_hhmm, local_today
 from services.i18n import t
 from services.share import prayer_share_link_html
@@ -424,6 +425,7 @@ async def _maintenance(bot: Bot) -> None:
         # Приватность: чистим старые тексты AI-запросов. После отчётов, чтобы
         # месячный отчёт успел учесть запросы до их удаления.
         await AIPastorService.cleanup_old_requests()
+        await PrayerRequestService.purge_deleted()
 
 
 async def _send_all(bot: Bot, verse_users, plan_rows, prayer_users) -> None:

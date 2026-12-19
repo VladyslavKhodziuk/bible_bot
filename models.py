@@ -104,6 +104,28 @@ class PrayerFavorite(Base):
         return f"<PrayerFavorite user={self.user_id} prayer={self.prayer_id}>"
 
 
+class PrayerRequest(Base):
+    """Личная просьба «Мои молитвы». Текст — персональные данные: не логировать."""
+    __tablename__ = "prayer_requests"
+    __table_args__ = (
+        Index("ix_prayer_requests_user", "user_id", "deleted_at"),
+        Index("ix_prayer_requests_deleted", "deleted_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)  # tg_id юзера
+    title: Mapped[str] = mapped_column(String(120))
+    text: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    tag: Mapped[str | None] = mapped_column(String(16), nullable=True)  # family/work/health/gratitude
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # мягкое удаление
+
+    def __repr__(self) -> str:  # без текста: приватность
+        return f"<PrayerRequest id={self.id} user={self.user_id}>"
+
+
 class Feedback(Base):
     """Обратная связь от пользователей: идеи, баги, отзывы."""
     __tablename__ = "feedback"

@@ -27,12 +27,12 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       # Линтим только новый код: в старом ruff находит ~130 замечаний.
       - name: ruff check
-        run: ruff check api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py tests scripts/verify_data.py scripts/anonymize_db.py scripts/e2e_server.py scripts/export_openapi.py
+        run: ruff check api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py services/prayer_request_service.py tests scripts/verify_data.py scripts/anonymize_db.py scripts/e2e_server.py scripts/export_openapi.py
       - name: ruff format --check
-        run: ruff format --check api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py tests scripts/verify_data.py scripts/anonymize_db.py scripts/e2e_server.py scripts/export_openapi.py
+        run: ruff format --check api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py services/prayer_request_service.py tests scripts/verify_data.py scripts/anonymize_db.py scripts/e2e_server.py scripts/export_openapi.py
       # Модули перечислены явно: follow_imports=silent иначе скрыл бы services.errors.
       - name: mypy
-        run: mypy api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py
+        run: mypy api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py services/prayer_request_service.py
       - name: pytest + покрытие (>= 90 % для api/* и services/errors.py)
         run: pytest -q --cov --cov-report=term-missing --cov-fail-under=90
 
