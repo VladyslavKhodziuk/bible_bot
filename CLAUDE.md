@@ -221,6 +221,12 @@ Scaling out would need: a shared FSM storage (e.g. Redis), throttling/analytics/
 - **Bookmark limit is 200** (`MAX_BOOKMARKS`, also in the bot); note <= 500 chars; a foreign bookmark id is 404. Search: `q` 2-100 chars, at most 200 results (`truncated` flag).
 - **Frontend**: screens in `webapp/src/screens/bible/` (BibleHome, BookGrid, Reader, VerseSheet, SearchScreen, TopicScreen, BookmarksScreen, CounterCard; helpers in `lib/`), data hooks in `webapp/src/api/{bible,bookmarks,topics}.ts`, texts only from `app.bible.*`. `VITE_BOT_URL` (build time) enables the share button.
 
+### Mini App look and UI checks (`webapp/DESIGN.md` is the source of truth)
+
+- Colours only through tokens in `webapp/src/app/tokens.css`. Surfaces are translucent glass over an iridescent gradient (`--ambient` on `body::before`); `backdrop-filter` only on floating parts (`.tabbar`, `.reader__bar`, `.pastor__composer`); buttons stay solid `--color-accent`.
+- The tab bar is a floating pill (`webapp/src/components/TabBar.tsx`, `.tabbar*` in `theme.css`). Anything fixed/sticky at the bottom offsets by `--tabbar-space`. Six tabs, their icons and labels are the owner's.
+- UI checks in `webapp/e2e/`: `a11y.spec.ts` (contrast ≥ 4.5:1 and targets ≥ 44 px, 17 screens from `screens.ts`, both themes, uk/es), `tabbar.spec.ts`, `perf.spec.ts` (home interactive < 2 s on a throttled phone), `visual.spec.ts` (`pnpm e2e:visual`, local only — skipped in CI; after a visual change run with `--update-snapshots=all`, then again to confirm). New screen → add it to `screens.ts`.
+
 ### Deploy build (Railway)
 
 `nixpacks.toml` adds Node 22 + pnpm to the Python build and runs `cd webapp && pnpm install --frozen-lockfile && pnpm build`, so one service serves both the bot and `webapp/dist`; start is still `python main.py`, Volume/`BOT_DATA_DIR` unchanged. Manual owner steps (domain, `WEBAPP_URL`, @BotFather) are in `DEPLOY.md` A6.2. New API endpoint → tests + `export_openapi.py` + `pnpm gen:api`.
