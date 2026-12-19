@@ -63,7 +63,8 @@ class BookmarkService:
         """Получить конкретную закладку."""
         async with async_session() as session:
             result = await session.execute(
-                select(Bookmark).where(
+                select(Bookmark)
+                .where(
                     Bookmark.user_id == user_id,
                     Bookmark.abbrev == abbrev,
                     Bookmark.chapter == chapter,
