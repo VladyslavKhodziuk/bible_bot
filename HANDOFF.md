@@ -171,3 +171,17 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 > Прочитай CLAUDE.md и HANDOFF.md, перескажи, что понял, и предложи первый шаг. Код пока не трогай.
 
 3. **Дизайн этапа 1 уже согласован и одобрен владельцем** (2026-12-18): `docs/superpowers/specs/2026-12-18-mini-app-stage-1-bible-design.md`. Обсуждать экран заново не нужно. После мёрджа PR #18: superpowers:writing-plans → подробный план этапа 1 по этому дизайну и реальному коду (`docs/superpowers/plans/…-stage-1-bible.md`), затем subagent-driven-development. Схему (`chapter_reads`, `reading_positions`, `bookmarks.translation`, миграция) в плане и ревью — на Opus. Лимит закладок поднят до 200 (и в боте) — решение владельца.
+
+## Этап 4 «Молитвы» (начат 2026-12-19, плана ещё нет)
+
+Состояние: этап 3 закончен и проверен (см. выше), ветка `feature/mini-app-stage-1-bible`, ничего не запушено. Для этапа 4 только прочитан код, правок нет. Модель: схему и план пишет **Opus**, экраны и тесты — Sonnet, финальное ревью — Opus.
+
+Что уже есть в боте (читать перед планом):
+- `services/prayer_service.py` (молитва дня, случайная, по id, темы; данные из `data/prayers_of_day.yaml` — файл целиком не читать), `services/prayer_counter_service.py` (`PrayerCounterService.touch(tg_id)` — счётчик «дней в молитве», только растёт, `MILESTONES`; единственное место вызова — `pray:amen` в `handlers/pray.py`), `services/prayer_favorite_service.py` (`MAX_PRAYER_FAVORITES = 10`, `add/remove/get/is_favorite/list_for_user/count_for_user`), модель `PrayerFavorite` (`user_id` = tg_id, `prayer_id`, `created_at`), уведомления `handlers/prayer_notifications.py`.
+- Фронт: `webapp/src/screens/Prayers.tsx` — заглушка.
+
+Решения владельца (из таблицы выше): «Мои молитвы» — новая функция (в боте нет); галочка = «услышана» (уходит в «Отвеченные»); метки: семья, работа, здоровье, благодарность; лимит 200 просьб на человека; удалённые хранятся 30 дней. Связь «Аминь» со счётчиком молитв — через `PrayerCounterService.touch`.
+
+План этапа (шаги): 1) Opus: схема новых таблиц (просьба: текст, метка, статус, `answered_at`, `deleted_at`, индекс по пользователю; мягкое удаление и очистка через 30 дней в `_maintenance` планировщика; миграция по правилам `database.run_migrations`); 2) сервис `PrayerRequestService` (лимит 200 — `LimitExceeded`, владелец проверяется, `UserService.forget` не нужен, если `User` не пишем); 3) API `/api/prayers*` (молитва дня, «Аминь», избранное, мои просьбы, отвеченные) + `export_openapi` + `pnpm gen:api`; 4) тексты `app.prayers.*` в 4 локалях + ключи в `tests/api/test_i18n.py`; 5) экраны Sonnet; 6) e2e + один полный прогон; 7) ревью Opus (приватность текста просьб: не логировать, не отдавать чужим, не попадает в аналитику/алерты; очистка удалённых; гонки лимита).
+
+Открытые вопросы владельцу до начала: лимит запросов (throttle) висит на `/api/me`, темах и закладках, хотя по `CLAUDE.md` только на чтении главы и поиске; нужен ли в просьбах поиск/сортировка по меткам в первой версии; можно ли редактировать текст просьбы после создания.
