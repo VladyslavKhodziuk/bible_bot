@@ -179,7 +179,12 @@ async def _receive_feedback(message: Message, state: FSMContext, bot: Bot, kind:
 _FEEDBACK_GROUP_IDS = {cid for cid in FEEDBACK_CHAT_IDS.values() if cid}
 
 
-@router.message(F.reply_to_message)
+def _from_admin(message: Message) -> bool:
+    """Только реплаи админов: чужие реплаи должны дойти до следующих роутеров (moved)."""
+    return message.from_user is not None and message.from_user.id in ADMIN_IDS
+
+
+@router.message(F.reply_to_message, _from_admin)
 async def relay_admin_reply(message: Message, bot: Bot):
     """Reply админа на бот-уведомление о фидбеке → пересылка автору в ЛС.
 
