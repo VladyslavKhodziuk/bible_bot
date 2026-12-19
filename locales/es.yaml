@@ -716,6 +716,7 @@ plan:
   milestone_75: "💪 ¡Ya 75%! La meta está cerca, no pares."
   limit_alert: "Puedes seguir hasta {max} planes a la vez. Termina o deja uno primero."
   already_active_alert: "Este plan ya está en curso."
+  not_found_alert: "Este plan ya no está activo."
   nudge: "Llevas {days} días sin leer. No pasa nada — seguimos donde lo dejaste 🙏"
 
   active_title: "{emoji} <b>{name}</b>"

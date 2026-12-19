@@ -59,6 +59,25 @@ async def open_plan(callback: CallbackQuery):
         await _show_active_plan(callback, active, lang)
 
 
+@router.callback_query(F.data.startswith("plan:open:"))
+async def open_plan_by_id(callback: CallbackQuery):
+    """Открыть конкретный план (кнопка объединённого пуша): он становится «текущим»."""
+    try:
+        progress_id = int(callback.data.split(":")[2])
+    except (ValueError, IndexError):
+        await callback.answer("⚠️", show_alert=True)
+        return
+    user = await UserService.get(callback.from_user.id)
+    if not user:
+        await callback.answer("⚠️", show_alert=True)
+        return
+    if not await PlanService.touch(callback.from_user.id, progress_id):
+        await callback.answer(t("plan.not_found_alert", user.lang), show_alert=True)
+        return
+    callback.data = "plan"
+    await open_plan(callback)
+
+
 async def _show_plan_list(callback: CallbackQuery, lang: str):
     """Список доступных планов."""
     text = (

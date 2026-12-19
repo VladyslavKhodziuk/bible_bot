@@ -211,21 +211,16 @@ async def _send_prayer_to_user(bot: Bot, user: User) -> None:
 
 # ============ Отправка плана чтения ============
 
-async def _send_plan_to_user(bot: Bot, user: User, progress: PlanProgress) -> None:
-    """Отправить юзеру уведомление о плане чтения на сегодня."""
-    plan = PlanService.get_plan(progress.plan_id)
-    if not plan:
-        return
-
+def _plan_block(user: User, progress: PlanProgress) -> list[str] | None:
+    """Строки пуша про один план; None — плана или чтений на этот день нет."""
+    if not PlanService.get_plan(progress.plan_id):
+        return None
     readings = PlanService.get_day_readings(progress.plan_id, progress.current_day)
     if not readings:
-        return
+        return None
 
     plan_name = PlanService.get_plan_name(progress.plan_id, user.lang)
-
-    parts = [
-        t("plan.push_title", user.lang, name=plan_name),
-    ]
+    parts = [t("plan.push_title", user.lang, name=plan_name)]
 
     # Мягкий nudge при простое: если последняя отметка была давно (в зоне юзера),
     # бережно напоминаем, не упрекая. Не показываем тем, кто ещё ни дня не отмечал.
@@ -235,35 +230,45 @@ async def _send_plan_to_user(bot: Bot, user: User, progress: PlanProgress) -> No
             parts.append("")
             parts.append(t("plan.nudge", user.lang, days=days_idle))
 
-    parts += [
-        "",
-        t("plan.push_today", user.lang, day=progress.current_day),
-    ]
-
+    parts += ["", t("plan.push_today", user.lang, day=progress.current_day)]
     for r in readings:
         book_name = BibleService.get_book_name(r["abbrev"], user.lang)
         parts.append(t("plan.push_reading", user.lang, book=book_name, chapter=r["chapter"]))
+    return parts
 
-    text = "\n".join(parts)
 
-    # Кнопки: открыть каждую главу в изолированном режиме плана + переход на план
+async def _send_plans_to_user(bot: Bot, user: User, progresses: list[PlanProgress]) -> None:
+    """Пуш о планах чтения на сегодня: один план — как раньше, несколько — одно сообщение.
+
+    Несколько планов в одну минуту объединяем, чтобы не слать юзеру 2–3 пуша подряд.
+    """
+    items = [(p, block) for p in progresses if (block := _plan_block(user, p))]
+    if not items:
+        return
+
     builder = InlineKeyboardBuilder()
-    for idx, r in enumerate(readings):
-        book_name = BibleService.get_book_name(r["abbrev"], user.lang)
-        builder.button(
-            text=f"📖 {book_name} {r['chapter']}",
-            callback_data=f"plan:read:{idx}"
-        )
-    builder.button(
-        text=t("plan.menu_button", user.lang),
-        callback_data="plan"
-    )
+    if len(items) == 1:
+        progress, block = items[0]
+        text = "\n".join(block)
+        # Кнопки: открыть каждую главу в изолированном режиме плана + переход на план
+        readings = PlanService.get_day_readings(progress.plan_id, progress.current_day)
+        for idx, r in enumerate(readings):
+            book_name = BibleService.get_book_name(r["abbrev"], user.lang)
+            builder.button(text=f"📖 {book_name} {r['chapter']}", callback_data=f"plan:read:{idx}")
+        builder.button(text=t("plan.menu_button", user.lang), callback_data="plan")
+        context = f"рассылка плана {progress.plan_id}, день {progress.current_day}"
+    else:
+        # plan:open:<id> делает план «текущим» и открывает его экран в боте.
+        text = "\n\n".join("\n".join(block) for _, block in items)
+        for progress, _ in items:
+            name = PlanService.get_plan_name(progress.plan_id, user.lang)
+            builder.button(text=f"📖 {name}", callback_data=f"plan:open:{progress.id}")
+        builder.button(text=t("plan.menu_button", user.lang), callback_data="plan")
+        context = "рассылка планов " + ",".join(str(p.plan_id) for p, _ in items)
     builder.adjust(1)
 
     await _deliver(
-        bot, user.tg_id, "notif_plan",
-        f"рассылка плана {progress.plan_id}, день {progress.current_day}",
-        text=text, reply_markup=builder.as_markup(),
+        bot, user.tg_id, "notif_plan", context, text=text, reply_markup=builder.as_markup(),
     )
 
 
@@ -428,9 +433,12 @@ async def _send_all(bot: Bot, verse_users, plan_rows, prayer_users) -> None:
             await _send_verse_to_user(bot, user)
         except Exception as e:
             logger.warning(f"Ошибка стиха дня для {user.tg_id}: {e}")
+    by_user: dict[int, tuple[User, list[PlanProgress]]] = {}
     for progress, user in plan_rows:
+        by_user.setdefault(user.tg_id, (user, []))[1].append(progress)
+    for user, progresses in by_user.values():
         try:
-            await _send_plan_to_user(bot, user, progress)
+            await _send_plans_to_user(bot, user, progresses)
         except Exception as e:
             logger.warning(f"Ошибка плана для {user.tg_id}: {e}")
     for user in prayer_users:
