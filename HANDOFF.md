@@ -457,6 +457,10 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 
 **Скиллы этапа 8:** `ai:telegram-bots`, `arch:refactoring`, `impact` / `where` (graphify), `code:git-workflow`, `superpowers:writing-plans`, `superpowers:subagent-driven-development` (если владелец выберет), `superpowers:test-driven-development`, `ponytail:ponytail`, `ponytail:ponytail-review`, `superpowers:verification-before-completion`, `superpowers:finishing-a-development-branch` (мёрдж — только по «да»), для приложения — `telegram-mini-app-skill`, `web:react-next`.
 
+### Где остановились (этап 8, 2026-12-19)
+
+Базовый прогон до правок: pytest 449 passed, покрытие 97,27 %; ruff, `ruff format --check`, mypy, openapi, eslint, tsc, vitest 146, build, `e2e:visual` 34 — зелёные. **Красное:** e2e `smoke.spec.ts:21` (тёмная тема) ждёт фон `#231942`, а после 7251bca `--color-bg` тёмной темы = `#1c1438` — устаревшая проверка, из-за неё же красный job `e2e` в CI PR #21. Не чинилось — ждёт решения владельца. Владельцу заданы 8 вопросов этапа 8; следующий шаг — ответы → план `docs/superpowers/plans/2026-12-19-mini-app-stage-8-switch.md`. Скилла `superpowers:writing-plans` в сессии нет.
+
 ### Промпт для нового чата (этап 8)
 
 > Прочитай `CLAUDE.md`, `HANDOFF.md` и `../bible_bot/CLAUDE.local.md` в `/home/vlady/code/github.com/VladyslavKhodziuk/bible_bot_stage1`. Работаем над **этапом 8 «Переключение»** — последним этапом переезда бота в Mini App. Модель — Opus на весь этап.
