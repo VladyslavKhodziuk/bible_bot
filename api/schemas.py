@@ -1,7 +1,14 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from services.bible_service import TRANSLATIONS
 from services.counter_display import CounterKind
@@ -274,3 +281,116 @@ class NotificationIn(BaseModel):
         if self.enabled is None and self.time is None:
             raise ValueError("enabled or time is required")
         return self
+
+
+# ── Молитвы ──────────────────────────────────────────────────────────────────
+
+PrayerTag = Literal["family", "work", "health", "gratitude"]
+RequestTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+
+
+def _blank_to_none(v: str | None) -> str | None:
+    if v is None:
+        return None
+    v = v.strip()
+    return v or None
+
+
+class PrayerRefOut(BaseModel):
+    abbrev: str
+    chapter: int
+    verse: int
+    book: str
+    text: str
+
+
+class PrayerOut(BaseModel):
+    id: str
+    title: str
+    text: str
+    ref: PrayerRefOut | None
+    is_favorite: bool
+
+
+class PrayerTodayOut(BaseModel):
+    prayer: PrayerOut | None
+    date: date
+    amen_today: bool
+    prayer_days: int
+
+
+class AmenOut(BaseModel):
+    count: int
+    same_day: bool
+    kind: CounterKind | None
+    milestone: int | None
+
+
+class PrayerTopicOut(BaseModel):
+    id: str
+    emoji: str
+    name: str
+
+
+class PrayerSectionOut(BaseModel):
+    id: str
+    name: str
+    topics: list[PrayerTopicOut]
+
+
+class PrayerTopicsOut(BaseModel):
+    sections: list[PrayerSectionOut]
+
+
+class PrayerTopicCardOut(BaseModel):
+    topic: PrayerTopicOut
+    prayer: PrayerOut
+    is_pool: bool
+
+
+class PrayerFavoritesOut(BaseModel):
+    items: list[PrayerOut]
+    max: int
+
+
+class PrayerRequestIn(BaseModel):
+    title: RequestTitle
+    text: Annotated[str | None, Field(max_length=1000)] = None
+    tag: PrayerTag | None = None
+
+    _strip_text = field_validator("text")(_blank_to_none)
+
+
+class PrayerRequestPatch(BaseModel):
+    """Меняются только переданные поля (``model_fields_set``); ``null`` в text/tag стирает."""
+
+    title: RequestTitle | None = None
+    text: Annotated[str | None, Field(max_length=1000)] = None
+    tag: PrayerTag | None = None
+    answered: bool | None = None
+
+    _strip_text = field_validator("text")(_blank_to_none)
+
+    @model_validator(mode="after")
+    def _title_not_null(self) -> "PrayerRequestPatch":
+        if "title" in self.model_fields_set and self.title is None:
+            raise ValueError("title must not be null")
+        return self
+
+
+class PrayerRequestOut(BaseModel):
+    id: int
+    title: str
+    text: str | None
+    tag: PrayerTag | None
+    answered_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PrayerRequestsOut(BaseModel):
+    items: list[PrayerRequestOut]
+    total: int
+    max: int

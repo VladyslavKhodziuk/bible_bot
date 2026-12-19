@@ -122,6 +122,18 @@ def counter_kind(result: CounterResult, lang: str) -> CounterKind | None:
     return None
 
 
+def prayer_counter_kind(result: PrayerCounterResult, lang: str) -> CounterKind | None:
+    """Какую карточку показать после «Аминь» (зеркало ``build_prayer_extra``)."""
+    if result.is_first_time:
+        return "onboarding"
+    if result.milestone_reached:
+        has_text = get_prayer_milestone_message(result.milestone_reached, lang)
+        return "milestone" if has_text else None
+    if result.streak_grew:
+        return "progress"
+    return None
+
+
 def build_counter_extra(
     result: CounterResult, lang: str
 ) -> tuple[str, InlineKeyboardMarkup, bool] | None:

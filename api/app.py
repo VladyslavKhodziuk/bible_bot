@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.auth import Unauthorized
 from api.middleware import ApiObservabilityMiddleware
-from api.routers import bible, bookmarks, health, home, i18n, me, plans, topics
+from api.routers import bible, bookmarks, health, home, i18n, me, plans, prayers, topics
 from api.schemas import ErrorOut
 from api.static import mount_static
 from services.errors import Conflict, Forbidden, LimitExceeded, NotFound, Throttled
@@ -90,6 +90,7 @@ def create_app(*, static_dir: Path | None = None) -> FastAPI:
     app.include_router(bookmarks.router, prefix="/api")
     app.include_router(home.router, prefix="/api")
     app.include_router(plans.router, prefix="/api")
+    app.include_router(prayers.router, prefix="/api")
     app.include_router(i18n.router, prefix="/api")
     app.add_middleware(ApiObservabilityMiddleware)
     if static_dir is not None and static_dir.is_dir():
