@@ -106,9 +106,11 @@ export const test = base.extend<Options & Fixtures>({
     page.on('console', (m) => {
       if (m.type() === 'error') problems.push(`console: ${m.text()}`)
     })
-    page.on('requestfailed', (r) =>
-      problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`),
-    )
+    page.on('requestfailed', (r) => {
+      // A navigation cancels in-flight loads (images, lists): that is not an app problem.
+      if (r.failure()?.errorText === 'net::ERR_ABORTED') return
+      problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`)
+    })
     page.on('response', (r) => {
       if (new URL(r.url()).pathname.startsWith('/api') && !r.ok()) {
         problems.push(`api ${r.status()}: ${r.url()}`)
