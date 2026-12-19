@@ -83,7 +83,10 @@ for (const langCode of ['uk', 'es']) {
     test.use({ userOffset: langCode === 'uk' ? 700 : 750, langCode })
 
     for (const screen of SCREENS) {
-      test(`${screen.name}: contrast >= 4.5 and targets >= 44px`, async ({ tgPage: page, themeName }) => {
+      test(`${screen.name}: contrast >= 4.5 and targets >= 44px`, async ({
+        tgPage: page,
+        themeName,
+      }) => {
         const known = KNOWN[screen.name]
         test.fail(!!known && (!known.theme || known.theme === themeName), known?.id)
         await page.goto(screen.path)
