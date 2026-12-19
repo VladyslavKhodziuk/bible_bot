@@ -1,5 +1,7 @@
 # Этап 6 «ИИ Пастырь» — подробный план
 
+> **Статус (2026-12-19):** этап выполнен целиком (задачи 1–6). Итог — в `HANDOFF.md`, «Итог этапа 6».
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** чат «ИИ Пастырь» в Mini App (отдельная вкладка) поверх существующего `AIPastorService`: согласие, лимит 3 в день по поясу пользователя без гонки, история за сегодня, кризисная карточка с контактами помощи.
@@ -60,7 +62,7 @@
   - `AIPastorService.ask(user_id: int, text: str, lang: str, tz: str) -> AskResult` — `LimitExceeded(DAILY_LIMIT)`, если брони нет.
   - `has_consented`, `give_consent`, `cleanup_old_requests` — без изменений.
 
-- [ ] **Step 1: Тесты (падают).** Фикстура: временная БД как в `tests/services/test_prayer_request_service.py`; `_client` подменяется заглушкой с `models.generate_content(model, contents, config)` → `SimpleNamespace(text=..., candidates=[SimpleNamespace(finish_reason=None)])`; `asyncio.sleep` в ретраях патчится в 0. Тесты:
+- [x] **Step 1: Тесты (падают).** Фикстура: временная БД как в `tests/services/test_prayer_request_service.py`; `_client` подменяется заглушкой с `models.generate_content(model, contents, config)` → `SimpleNamespace(text=..., candidates=[SimpleNamespace(finish_reason=None)])`; `asyncio.sleep` в ретраях патчится в 0. Тесты:
   - `test_day_start_utc_kyiv` — при `now` = 2026-12-19 22:30 UTC и `tz="Europe/Kyiv"` → `datetime(2026, 12, 19, 22, 0)` (полночь 20.12 по Киеву).
   - `test_ask_success_saves_and_returns` — `answer` без маркера, `is_crisis is False`, `remaining == 2`, строка с непустым `response_text`.
   - `test_ask_crisis_marker` — ответ `"...\n[CRISIS]"` → `is_crisis is True`, маркера в `answer` нет.
@@ -70,16 +72,16 @@
   - `test_limit_resets_at_user_midnight` — строка с `created_at` = вчера 21:30 UTC не считается для `Europe/Kyiv` после 22:00 UTC.
   - `test_pending_row_not_in_history` — строка с `response_text=""` считается в `requests_today`, но не в `today_history` и не уходит в `contents` модели.
   - `test_question_text_not_logged` — `caplog.at_level(logging.INFO)`; ни успех, ни сбой не пишут текст вопроса/ответа в лог.
-- [ ] **Step 2:** `cd … && ../bible_bot/venv/bin/python -m pytest tests/services/test_ai_pastor_service.py -q` → FAIL.
-- [ ] **Step 3: Реализация.**
+- [x] **Step 2:** `cd … && ../bible_bot/venv/bin/python -m pytest tests/services/test_ai_pastor_service.py -q` → FAIL.
+- [x] **Step 3: Реализация.**
   - `day_start_utc` — через `timezones.local_now(tz)`: `replace(hour=0, minute=0, second=0, microsecond=0)` → `astimezone(UTC)` → без `tzinfo`.
   - Бронь — одна условная вставка `insert(AIRequest).from_select(..., select(literal(...)).where(count_today < DAILY_LIMIT)).returning(AIRequest.id)` с `request_text=text[:2000]`, `response_text=""`; `None` → `LimitExceeded(DAILY_LIMIT)`. Комментарий: `shortcut: бронь остаётся при падении процесса и тратит попытку, чистится сроком хранения; при жалобах — чистить брони старше 5 минут в _maintenance`.
   - Вызов модели вынести в `async def _generate(contents: list[types.Content], user_id: int) -> tuple[str, bool] | None` (ретраи, алерты `gemini_down/permanent/network/truncated`, разбор маркера — как сейчас; в логах и `detail` алертов — код и класс ошибки, без текста запроса). Успех → `UPDATE response_text, is_crisis`; `None` → `DELETE` брони.
   - История для модели — `today_history` без текущей брони (последние `SESSION_MEMORY_SIZE`).
   - Убрать `send_request`; лог-строки на `%s` вместо f-строк в изменённом коде.
-- [ ] **Step 4: Бот.** `handlers/ai_pastor.py`: `tz = user.timezone if user else DEFAULT_TZ`; `can_make_request(user_id, tz)`; `ask(...)`; `LimitExceeded` → `ai_pastor.limit_reached`; `answer is None` → `_get_fallback_message(lang)` (HTML-заглушка бота остаётся в сервисе, публичной: `fallback_message(lang)`); `remaining` из `AskResult`. Поведение бота иначе не меняется.
-- [ ] **Step 5:** тесты задачи + `ruff check`/`ruff format --check`/`mypy` по сервису → PASS. Проверить, что импорт хендлера не падает: `python -c "import handlers.ai_pastor"` (без запуска бота).
-- [ ] **Step 6: Коммит** `feat(ai): лимит по поясу пользователя и атомарная бронь попытки`.
+- [x] **Step 4: Бот.** `handlers/ai_pastor.py`: `tz = user.timezone if user else DEFAULT_TZ`; `can_make_request(user_id, tz)`; `ask(...)`; `LimitExceeded` → `ai_pastor.limit_reached`; `answer is None` → `_get_fallback_message(lang)` (HTML-заглушка бота остаётся в сервисе, публичной: `fallback_message(lang)`); `remaining` из `AskResult`. Поведение бота иначе не меняется.
+- [x] **Step 5:** тесты задачи + `ruff check`/`ruff format --check`/`mypy` по сервису → PASS. Проверить, что импорт хендлера не падает: `python -c "import handlers.ai_pastor"` (без запуска бота).
+- [x] **Step 6: Коммит** `feat(ai): лимит по поясу пользователя и атомарная бронь попытки`.
 
 ### Задача 2: API `/api/ai/*` (Opus)
 
@@ -97,7 +99,7 @@
 | `POST /api/ai/consent` | → 204 | throttle; повтор — 204 |
 | `POST /api/ai/ask` | `AiAskIn {text: 5..1000 после strip}` → `AiAnswerOut {answer: str \| null, is_crisis, remaining}` | throttle; нет согласия → 403 `forbidden`; лимит → 409 `limit_exceeded`; уже идёт запрос этого пользователя → 429 `throttled`; `answer: null` — модель недоступна, попытка не потрачена (200, не 5xx: иначе `ApiObservabilityMiddleware` шлёт админам второй алерт поверх `gemini_*`) |
 
-- [ ] **Step 1: Тесты (падают)** `tests/api/test_ai.py`, Gemini подменён как в задаче 1:
+- [x] **Step 1: Тесты (падают)** `tests/api/test_ai.py`, Gemini подменён как в задаче 1:
   - `test_status_new_user` — `consented False`, `remaining 3`, `history []`; пользователь без `/start` создаётся.
   - `test_ask_requires_consent` → 403.
   - `test_consent_then_ask` → 200, `answer`, `remaining 2`; `status.history` содержит пару.
@@ -107,10 +109,10 @@
   - `test_ask_in_flight_guard` — два параллельных запроса (`asyncio.gather` через `httpx.AsyncClient` + ASGITransport, медленная заглушка) → один 200, один 429.
   - `test_ask_validation_no_echo` — текст 4 символа и 1001 → 422, в теле ответа нет текста вопроса.
   - `test_ask_text_not_logged` — `caplog` INFO: текста нет.
-- [ ] **Step 2:** pytest файла → FAIL.
-- [ ] **Step 3: Реализация.** Схемы в `api/schemas.py`; `AiAskIn.text` — `strip` + длина через `field_validator`/`constr`. Роутер `APIRouter(prefix="/ai")`, `CurrentUser`, `tz = user.timezone`. Защита «в полёте»: модульное `_in_flight: set[int]`; занят → `raise Throttled`; `try/finally discard`. Отметить в `CLAUDE.md` → «Single process only» (состояние в памяти).
-- [ ] **Step 4:** pytest файла → PASS; `scripts/export_openapi.py > webapp/openapi.json`; `cd webapp && pnpm gen:api`; `tests/api/test_openapi_contract.py` → PASS; ruff/format/mypy по `api`.
-- [ ] **Step 5: Коммит** `feat(api): ИИ Пастырь — статус, согласие, вопрос`.
+- [x] **Step 2:** pytest файла → FAIL.
+- [x] **Step 3: Реализация.** Схемы в `api/schemas.py`; `AiAskIn.text` — `strip` + длина через `field_validator`/`constr`. Роутер `APIRouter(prefix="/ai")`, `CurrentUser`, `tz = user.timezone`. Защита «в полёте»: модульное `_in_flight: set[int]`; занят → `raise Throttled`; `try/finally discard`. Отметить в `CLAUDE.md` → «Single process only» (состояние в памяти).
+- [x] **Step 4:** pytest файла → PASS; `scripts/export_openapi.py > webapp/openapi.json`; `cd webapp && pnpm gen:api`; `tests/api/test_openapi_contract.py` → PASS; ruff/format/mypy по `api`.
+- [x] **Step 5: Коммит** `feat(api): ИИ Пастырь — статус, согласие, вопрос`.
 
 ### Задача 3: тексты `app.ai.*` (Sonnet, `design:ux-copy`)
 
@@ -119,9 +121,9 @@
 **Interfaces:** Produces ключи (без HTML, плейсхолдеры одинаковы во всех 4 локалях):
 `app.tabs.pastor` (коротко: «Пастырь»), `app.ai.title` («ИИ Пастырь»), `app.ai.intro`, `app.ai.consent.title`, `app.ai.consent.body` (не пастор/врач/психолог; в кризисе — к специалисту; лимит `{limit}` в день; **вопросы обрабатывает Google Gemini, не пишите имён и адресов**), `app.ai.consent.agree`, `app.ai.placeholder`, `app.ai.send`, `app.ai.thinking`, `app.ai.remaining` (`{remaining}`, `{limit}`), `app.ai.limit_reached` (`{limit}`), `app.ai.too_short` (`{min}`), `app.ai.too_long` (`{max}`), `app.ai.unavailable`, `app.ai.busy`, `app.ai.crisis.title`, `app.ai.crisis.contacts` (по языку: ru 8-800-2000-122, uk 7333, es 717 003 717, en befrienders.org).
 
-- [ ] **Step 1:** тесты `test_ai_keys_present(lang)` и `test_ai_placeholders_match_across_locales` (по образцу профиля), `app.ai.` — в исключения `_app_only`, `app.tabs.pastor` — в `_APP_KEYS` → FAIL.
-- [ ] **Step 2:** ключи в 4 локали; в ботовый `ai_pastor.consent_text` — та же строка про Google (4 локали) → PASS.
-- [ ] **Step 3: Коммит** `feat(i18n): тексты ИИ Пастыря`.
+- [x] **Step 1:** тесты `test_ai_keys_present(lang)` и `test_ai_placeholders_match_across_locales` (по образцу профиля), `app.ai.` — в исключения `_app_only`, `app.tabs.pastor` — в `_APP_KEYS` → FAIL.
+- [x] **Step 2:** ключи в 4 локали; в ботовый `ai_pastor.consent_text` — та же строка про Google (4 локали) → PASS.
+- [x] **Step 3: Коммит** `feat(i18n): тексты ИИ Пастыря`.
 
 ### Задача 4: экран чата (Sonnet, `telegram-mini-app-skill`, `web:react-next`)
 
@@ -131,7 +133,7 @@
 
 **Interfaces:** Consumes контракт задачи 2 (типы из `schema.d.ts`) и ключи задачи 3. Produces `useAiStatus()`, `useConsent()`, `useAsk()` в `api/ai.ts`.
 
-- [ ] **Step 1: vitest (падают)** `Pastor.test.tsx`:
+- [x] **Step 1: vitest (падают)** `Pastor.test.tsx`:
   - без согласия — экран согласия; «Согласен» → `POST /ai/consent` → чат.
   - история из `status` показана (вопрос справа, ответ слева).
   - отправка: кнопка и поле заблокированы, виден «думает…»; ответ появился, счётчик «осталось 2 из 3».
@@ -140,19 +142,19 @@
   - `remaining 0` → поле выключено, `limit_reached`.
   - < 5 символов — кнопка выключена; > 1000 — подсказка `too_long`.
   - теги в ответе не рендерятся как HTML (`<b>x</b>` → текст `x`).
-- [ ] **Step 2: Реализация.** Лента — `role="log"` `aria-live="polite"`, автопрокрутка вниз; поле `textarea` растёт до 5 строк, своя кнопка отправки (не MainButton — в чате она перекрывает ввод); haptics `impactOccurred('light')` на отправке, `notificationOccurred('success'|'error')` на ответе; после ответа — инвалидировать `status`. Заголовок экрана — `app.ai.title`. Вкладок шесть: проверить ширину на 375 px (подписи не обрезаются).
-- [ ] **Step 3:** `pnpm test -- Pastor`, `pnpm lint`, `pnpm exec tsc --noEmit` → PASS.
-- [ ] **Step 4: Коммит** `feat(webapp): ИИ Пастырь — чат, согласие, кризисная карточка`.
+- [x] **Step 2: Реализация.** Лента — `role="log"` `aria-live="polite"`, автопрокрутка вниз; поле `textarea` растёт до 5 строк, своя кнопка отправки (не MainButton — в чате она перекрывает ввод); haptics `impactOccurred('light')` на отправке, `notificationOccurred('success'|'error')` на ответе; после ответа — инвалидировать `status`. Заголовок экрана — `app.ai.title`. Вкладок шесть: проверить ширину на 375 px (подписи не обрезаются).
+- [x] **Step 3:** `pnpm test -- Pastor`, `pnpm lint`, `pnpm exec tsc --noEmit` → PASS.
+- [x] **Step 4: Коммит** `feat(webapp): ИИ Пастырь — чат, согласие, кризисная карточка`.
 
 ### Задача 5: e2e, полный прогон, документы (Sonnet)
 
 **Files:** `scripts/e2e_server.py`, `webapp/e2e/pastor.spec.ts`, `HANDOFF.md`, `CLAUDE.md`
 
-- [ ] **Step 1:** `scripts/e2e_server.py` — `_StubGemini` (`models.generate_content` → текст + `"[CRISIS]"`, если в последнем вопросе есть слово `кризис`), ставится в `services.ai_pastor_service._client` до старта сервера.
-- [ ] **Step 2:** `webapp/e2e/pastor.spec.ts` (светлая и тёмная): согласие → вопрос → ответ и счётчик 2/3 → кризисный вопрос → карточка → третий вопрос → поле выключено.
-- [ ] **Step 3: Один полный прогон:** pytest с `--cov --cov-fail-under=90`, ruff check + `ruff format --check` (пути из CI), mypy, `pnpm lint`, `tsc`, `pnpm test`, `pnpm build`, `E2E_PYTHON=… pnpm e2e`.
-- [ ] **Step 4:** `CLAUDE.md` — Wiring п. 9 (`/api/ai/*`, `_in_flight`), AI Pastor (день по поясу, бронь, `AskResult`), Single process (`_in_flight`); `HANDOFF.md` — итог.
-- [ ] **Step 5: Коммит** `test(e2e): ИИ Пастырь, заглушка Gemini`.
+- [x] **Step 1:** `scripts/e2e_server.py` — `_StubGemini` (`models.generate_content` → текст + `"[CRISIS]"`, если в последнем вопросе есть слово `кризис`), ставится в `services.ai_pastor_service._client` до старта сервера.
+- [x] **Step 2:** `webapp/e2e/pastor.spec.ts` (светлая и тёмная): согласие → вопрос → ответ и счётчик 2/3 → кризисный вопрос → карточка → третий вопрос → поле выключено.
+- [x] **Step 3: Один полный прогон:** pytest с `--cov --cov-fail-under=90`, ruff check + `ruff format --check` (пути из CI), mypy, `pnpm lint`, `tsc`, `pnpm test`, `pnpm build`, `E2E_PYTHON=… pnpm e2e`.
+- [x] **Step 4:** `CLAUDE.md` — Wiring п. 9 (`/api/ai/*`, `_in_flight`), AI Pastor (день по поясу, бронь, `AskResult`), Single process (`_in_flight`); `HANDOFF.md` — итог.
+- [x] **Step 5: Коммит** `test(e2e): ИИ Пастырь, заглушка Gemini`.
 
 ### Задача 6: финальное ревью (Opus)
 
