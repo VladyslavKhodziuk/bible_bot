@@ -12,7 +12,7 @@ export function AppRoutes() {
       <Route path="/bible/*" element={<Bible />} />
       <Route path="/plans/*" element={<Plans />} />
       <Route path="/prayers/*" element={<Prayers />} />
-      <Route path="/profile" element={<Profile />} />
+      <Route path="/profile/*" element={<Profile />} />
     </Routes>
   )
 }

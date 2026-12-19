@@ -6,7 +6,8 @@ import { useT } from '../../i18n/useT'
 import { Loading } from '../bible/Loading'
 import { ScreenError } from '../bible/ScreenError'
 import { useMainButton } from '../plans/lib'
-import { fromUtc, matchesQuery } from './lib'
+import { fromUtc } from '../../lib/time'
+import { matchesQuery } from './lib'
 
 export function RequestsTab() {
   const t = useT()
