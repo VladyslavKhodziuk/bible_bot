@@ -30,7 +30,7 @@
   --color-surface: #f6e6f0;
   --color-surface-strong: #ebd3e6;
   --color-text: var(--brand-indigo);
-  --color-text-muted: var(--brand-violet);
+  --color-text-muted: #665d7a;
   --color-accent: var(--brand-violet);
   --color-on-accent: #ffffff;
   --color-border: #e3cfe0;

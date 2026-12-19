@@ -23,11 +23,11 @@ Hero and verse gradient: `#231942 -> #5E548E -> #9F86C0 -> #E0B1CB` (`--gradient
 | `--color-surface` (cards, tab bar) | `#F6E6F0` | `#33285A` |
 | `--color-surface-strong` | `#EBD3E6` | `#4B3F7A` |
 | `--color-text` | `#231942` | `#F5ECF4` |
-| `--color-text-muted` | `#5E548E` | `#C9BEDD` |
+| `--color-text-muted` | `#665D7A` | `#C9BEDD` |
 | `--color-accent` (buttons, active tab) | `#5E548E` | `#BE95C4` |
 | `--color-on-accent` | `#FFFFFF` | `#231942` |
 
-Tints (`#FBF5FA`, `#F6E6F0`, `#EBD3E6`, `#33285A`, `#4B3F7A`, `#F5ECF4`, `#C9BEDD`) are derived;
+Tints (`#665D7A`, `#FBF5FA`, `#F6E6F0`, `#EBD3E6`, `#33285A`, `#4B3F7A`, `#F5ECF4`, `#C9BEDD`) are derived;
 the five base hexes are never altered.
 
 Telegram `themeParams` are bound to `--tg-theme-*` (base layer, SDK `bindThemeParamsCssVars`);
@@ -41,8 +41,8 @@ dark mode is `data-theme="dark"` on `<html>`, derived from `isThemeParamsDark()`
 | text `#231942` on bg `#FBF5FA` | 15.16 |
 | text `#231942` on surface `#F6E6F0` | 13.57 |
 | text `#231942` on surface-strong `#EBD3E6` | 11.63 |
-| muted `#5E548E` on bg `#FBF5FA` | 6.23 |
-| muted `#5E548E` on surface `#F6E6F0` | 5.58 |
+| muted `#665D7A` on bg `#FBF5FA` | 5.73 |
+| muted `#665D7A` on surface `#F6E6F0` | 5.13 |
 | `#FFFFFF` on accent `#5E548E` | 6.70 |
 | dark text `#F5ECF4` on `#231942` | 14.11 |
 | dark text `#F5ECF4` on surface `#33285A` | 11.42 |
