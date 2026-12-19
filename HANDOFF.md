@@ -459,7 +459,7 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 
 ### Где остановились (этап 8, 2026-12-19)
 
-Базовый прогон до правок: pytest 449 passed, покрытие 97,27 %; ruff, `ruff format --check`, mypy, openapi, eslint, tsc, vitest 146, build, `e2e:visual` 34 — зелёные. **Красное:** e2e `smoke.spec.ts:21` (тёмная тема) ждёт фон `#231942`, а после 7251bca `--color-bg` тёмной темы = `#1c1438` — устаревшая проверка, из-за неё же красный job `e2e` в CI PR #21. Не чинилось — ждёт решения владельца. Владельцу заданы 8 вопросов этапа 8; следующий шаг — ответы → план `docs/superpowers/plans/2026-12-19-mini-app-stage-8-switch.md`. Скилла `superpowers:writing-plans` в сессии нет.
+Базовый прогон до правок: pytest 449 passed, покрытие 97,27 %; ruff, `ruff format --check`, mypy, openapi, eslint, tsc, vitest 146, build, `e2e:visual` 34 — зелёные; e2e `smoke.spec.ts` ждал старый тёмный фон — поправлено (1fd6576, по «да» владельца). Владелец ответил на 8 вопросов: «да, по всем рекомендациям» (список — в плане). План написан: `docs/superpowers/plans/2026-12-19-mini-app-stage-8-switch.md` (13 задач, тексты `moved.*` на 4 языках, «Руками владельца», откат) — **ждёт «да» владельца**. Следующий шаг после «да»: задача 1 (`services/webapp_link.py`). Граф кода строится в worktree (`graphify update .`, папка исключена через `.git/info/exclude`). Скилла `superpowers:writing-plans` в сессии нет.
 
 ### Промпт для нового чата (этап 8)
 
