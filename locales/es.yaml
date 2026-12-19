@@ -265,8 +265,10 @@ app:
     day: "Buenas tardes"
     evening: "Buenas noches"
     night: "Buenas noches"
+  loading: "Cargando…"
   error:
     generic: "Algo salió mal. Inténtalo de nuevo."
+    retry: "Reintentar"
     offline: "Sin conexión. Revisa tu internet."
   bible:
     title: "Biblia"

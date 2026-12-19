@@ -58,7 +58,7 @@ export function useSearch(q: string, translation: string, testament: 'ot' | 'nt'
   return useQuery({
     queryKey: ['search', q, translation, testament],
     queryFn: ({ signal }) => apiFetch<SearchOut>(`/api/bible/search?${params}`, { signal }),
-    enabled: q.length >= 2,
+    enabled: q.length >= 2 && translation !== '',
   })
 }
 

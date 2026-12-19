@@ -112,13 +112,29 @@ test('copy writes "ref — text" and says so', async () => {
   expect(await screen.findByText('Скопійовано')).toBeInTheDocument()
 })
 
+test('no share button without VITE_BOT_URL', async () => {
+  open()
+  await screen.findByRole('button', { name: 'Копіювати' })
+  expect(screen.queryByRole('button', { name: 'Поділитись' })).not.toBeInTheDocument()
+})
+
+test('copy does not throw when clipboard is missing', async () => {
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+  open()
+  await userEvent.click(await screen.findByRole('button', { name: 'Копіювати' }))
+  expect(await screen.findByText('Щось пішло не так')).toBeInTheDocument()
+})
+
 test('share opens an encoded t.me/share/url link', async () => {
+  vi.stubEnv('VITE_BOT_URL', 'https://t.me/x_bot')
   open()
   await userEvent.click(await screen.findByRole('button', { name: 'Поділитись' }))
   const url = String(sdk.open.mock.calls[0]?.[0])
   expect(url.startsWith('https://t.me/share/url?url=')).toBe(true)
   expect(url.endsWith(`&text=${encodeURIComponent('Буття 1:1 — Спочатку')}`)).toBe(true)
 })
+
+afterEach(() => vi.unstubAllEnvs())
 
 test('409 limit shows the localized message with max from detail', async () => {
   server.use(http.post('/api/bookmarks', () => HttpResponse.json({ error: 'limit_exceeded', detail: '200' }, { status: 409 })))

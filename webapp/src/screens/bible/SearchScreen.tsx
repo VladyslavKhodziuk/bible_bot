@@ -5,6 +5,7 @@ import { useMe } from '../../api/me'
 import { useT } from '../../i18n/useT'
 import { splitHighlight } from './lib/highlight'
 import { useBackButton } from './lib/useBackButton'
+import { Loading } from './Loading'
 import { ScreenError } from './ScreenError'
 import './search.css'
 
@@ -24,6 +25,8 @@ export function SearchScreen() {
   }, [text])
   const search = useSearch(q, me.data?.translation ?? '', testament)
   const data = search.data
+  const enough = text.trim().length >= 2
+  if (me.isError) return <ScreenError message={t('app.error.generic')} retryLabel={t('app.error.retry')} onRetry={() => void me.refetch()} />
 
   return (
     <section className="screen search">
@@ -43,9 +46,10 @@ export function SearchScreen() {
           </button>
         ))}
       </div>
-      {text.trim().length < 2 && <p>{t('app.bible.search_min')}</p>}
-      {search.isError && <ScreenError message={t('app.error.generic')} onRetry={() => void search.refetch()} />}
-      {data && q.length >= 2 && (
+      {!enough && <p>{t('app.bible.search_min')}</p>}
+      {search.isError && <ScreenError message={t('app.error.generic')} retryLabel={t('app.error.retry')} onRetry={() => void search.refetch()} />}
+      {enough && search.isFetching && !data && <Loading />}
+      {data && enough && (
         <>
           <p>{data.items.length === 0 ? t('app.bible.search_empty') : t('app.bible.search_found', { count: data.total })}</p>
           {data.truncated && <p>{t('app.bible.search_truncated')}</p>}

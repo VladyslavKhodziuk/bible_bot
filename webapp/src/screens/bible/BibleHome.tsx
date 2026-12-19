@@ -6,26 +6,31 @@ import { useMe, type MeOut } from '../../api/me'
 import { useTopics } from '../../api/topics'
 import { useT } from '../../i18n/useT'
 import { pluralKey } from './lib/plural'
+import { Loading } from './Loading'
 import { ScreenError } from './ScreenError'
 import './BibleHome.css'
 
 export function BibleHome() {
   const t = useT()
   const me = useMe()
-  if (me.isError) return <ScreenError message={t('app.error.generic')} onRetry={() => void me.refetch()} />
-  if (!me.data) return null
+  if (me.isError) return <ScreenError message={t('app.error.generic')} retryLabel={t('app.error.retry')} onRetry={() => void me.refetch()} />
+  if (!me.data) return <Loading />
   return <Loaded me={me.data} />
 }
 
 function Loaded({ me }: { me: MeOut }) {
   const t = useT()
   const notice = (useLocation().state as { notice?: string } | null)?.notice
-  const books = useBooks(me.translation).data ?? []
+  const booksQ = useBooks(me.translation)
+  const books = booksQ.data ?? []
   const topics = useTopics().data ?? []
   const bookmarks = useBookmarks().data?.total ?? 0
+  const [picked, setPicked] = useState<'ot' | 'nt' | null>(null)
+  if (booksQ.isError)
+    return <ScreenError message={t('app.error.generic')} retryLabel={t('app.error.retry')} onRetry={() => void booksQ.refetch()} />
+  if (!booksQ.data) return <Loading />
   const ot = books.filter((b) => b.testament !== 'nt')
   const nt = books.filter((b) => b.testament === 'nt')
-  const [picked, setPicked] = useState<'ot' | 'nt' | null>(null)
   const side = picked ?? (ot.length || !nt.length ? 'ot' : 'nt')
   const shown = side === 'ot' ? ot.filter((b) => b.testament === 'ot') : nt
   const dc = side === 'ot' ? ot.filter((b) => b.testament === 'dc') : []

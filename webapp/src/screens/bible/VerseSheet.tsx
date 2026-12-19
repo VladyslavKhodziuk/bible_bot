@@ -8,10 +8,9 @@ import { shareUrl } from './lib/shareUrl'
 import { NOTE_MAX, NoteInput } from './NoteInput'
 import './sheet.css'
 
-const BOT_URL = import.meta.env.VITE_BOT_URL ?? ''
-
 export function VerseSheet({ chap, verse, onClose }: { chap: ChapterOut; verse: number; onClose: () => void }) {
   const t = useT()
+  const botUrl: string = import.meta.env.VITE_BOT_URL ?? '' // build-time; without it a share link would be broken
   const add = useAddBookmark()
   const remove = useRemoveBookmark()
   const update = useUpdateNote()
@@ -101,23 +100,25 @@ export function VerseSheet({ chap, verse, onClose }: { chap: ChapterOut; verse: 
           )}
           <button
             className="sheet__btn tap"
-            onClick={() => void run(navigator.clipboard.writeText(`${ref} — ${text}`), t('app.bible.copied'))}
+            onClick={() => void run(Promise.resolve().then(() => navigator.clipboard.writeText(`${ref} — ${text}`)), t('app.bible.copied'))}
           >
             {t('app.bible.verse_copy')}
           </button>
-          <button
-            className="sheet__btn tap"
-            onClick={() => {
-              const url = shareUrl(`${ref} — ${text}`, BOT_URL)
-              try {
-                openTelegramLink(url)
-              } catch {
-                window.open(url, '_blank')
-              }
-            }}
-          >
-            {t('app.bible.verse_share')}
-          </button>
+          {botUrl && (
+            <button
+              className="sheet__btn tap"
+              onClick={() => {
+                const url = shareUrl(`${ref} — ${text}`, botUrl)
+                try {
+                  openTelegramLink(url)
+                } catch {
+                  window.open(url, '_blank')
+                }
+              }}
+            >
+              {t('app.bible.verse_share')}
+            </button>
+          )}
         </div>
       </div>
     </div>

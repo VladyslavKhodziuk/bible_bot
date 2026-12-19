@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { i18nUk, meFixture, server } from '../../test/server'
 import { TestProviders } from '../../test/TestProviders'
@@ -11,6 +11,7 @@ import { Reader } from './Reader'
 const dict = {
   ...i18nUk,
   'app.error.generic': 'Щось пішло не так',
+  'app.loading': 'Завантаження…',
   'app.bible.title': 'Біблія',
   'app.bible.translation': 'Переклад',
   'app.bible.verse_add_bookmark': 'В закладки',
@@ -58,6 +59,7 @@ let gets: string[]
 let readReply: () => Response
 let explained: number
 let me: typeof meFixture
+let missingIn = ''
 let booksFor: (tr: string) => typeof books
 let marks: Record<string, number>
 
@@ -69,6 +71,7 @@ beforeEach(() => {
   me = { ...meFixture }
   readReply = () => HttpResponse.json({ reading_days: 1, chapters_read: 1, kind: null, milestone: null })
   booksFor = () => books
+  missingIn = ''
   localStorage.clear()
   Element.prototype.scrollIntoView = vi.fn()
   server.use(
@@ -79,6 +82,7 @@ beforeEach(() => {
     ),
     http.get('/api/bible/:tr/books', ({ params }) => HttpResponse.json(booksFor(String(params.tr)))),
     http.get('/api/bible/:tr/:ab/:ch', ({ params }) => {
+      if (missingIn === params.tr) return HttpResponse.json({ error: 'not_found' }, { status: 404 })
       gets.push(`${String(params.ab)}/${String(params.ch)}`)
       return HttpResponse.json(chapter(String(params.ab), Number(params.ch), { bookmarks: marks }))
     }),
@@ -187,6 +191,7 @@ test('changing translation PATCHes settings and redraws', async () => {
 
 test('a book missing in the new translation leads to /bible with a hint', async () => {
   booksFor = (tr) => (tr === 'ua_khomenko' ? [books[1]] : books)
+  missingIn = 'ua_khomenko'
   server.use(
     http.patch('/api/me/settings', () => {
       me = { ...me, translation: 'ua_khomenko' }
@@ -224,7 +229,7 @@ test('milestone card has no donate button', async () => {
 test('progress shows a short status, null shows nothing', async () => {
   readReply = () => HttpResponse.json({ reading_days: 4, chapters_read: 4, kind: 'progress', milestone: null })
   renderReader()
-  expect(await screen.findByRole('status')).toHaveTextContent('День зі Словом зараховано')
+  expect(await screen.findByText(/День зі Словом зараховано/)).toBeInTheDocument()
 })
 
 test('null kind shows no card or status', async () => {
@@ -270,4 +275,10 @@ test('a bookmarked verse is marked with 🔖', async () => {
   const verse = (await screen.findByText('Текст 3')).closest('p')!
   expect(verse).toHaveTextContent('🔖')
   expect(screen.getByText('Текст 4').closest('p')).not.toHaveTextContent('🔖')
+})
+
+test('shows a loading status while the first chapter loads', async () => {
+  server.use(http.get('/api/bible/:tr/:ab/:ch', async () => (await delay(200), HttpResponse.json(chapter('gn', 1)))))
+  renderReader()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Завантаження'))
 })

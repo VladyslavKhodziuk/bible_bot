@@ -149,3 +149,8 @@
 .reader__verse {
   -webkit-touch-callout: none;
 }
+
+.reader__verse--hit .reader__num,
+.reader__verse--sel .reader__num {
+  color: var(--color-text);
+}

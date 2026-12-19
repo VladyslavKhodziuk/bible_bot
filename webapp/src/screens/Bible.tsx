@@ -13,8 +13,6 @@ export function Bible() {
       <Route path="search" element={<SearchScreen />} />
       <Route path="topic/:id" element={<TopicScreen />} />
       <Route path="bookmarks" element={<BookmarksScreen />} />
-      <Route path="search" element={<SearchScreen />} />
-      <Route path="topic/:id" element={<TopicScreen />} />
       <Route path="book/:abbrev" element={<BookGrid />} />
       <Route path="read/:abbrev/:chapter" element={<Reader />} />
     </Routes>

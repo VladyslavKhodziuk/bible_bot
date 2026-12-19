@@ -9,6 +9,7 @@ import { SearchScreen } from './SearchScreen'
 const dict = {
   ...i18nUk,
   'app.error.generic': 'Щось пішло не так',
+  'app.error.retry': 'Повторити',
   'app.bible.search_placeholder': 'Пошук за словом',
   'app.bible.search_all': 'Вся Біблія',
   'app.bible.ot': 'Старий Заповіт',
@@ -115,5 +116,23 @@ test('API error shows a message with retry', async () => {
   await screen.findByRole('searchbox')
   await type('не')
   expect(await screen.findByText('Щось пішло не так')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '↻' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Повторити' })).toBeInTheDocument()
+})
+
+test('results disappear at once when the query drops below 2 characters', async () => {
+  mock()
+  renderSearch()
+  await type('любов')
+  expect(await screen.findByText('Знайдено: 1')).toBeInTheDocument()
+  await userEvent.clear(screen.getByRole('searchbox'))
+  await userEvent.type(screen.getByRole('searchbox'), 'л')
+  expect(screen.queryByText('Знайдено: 1')).not.toBeInTheDocument()
+  expect(screen.getByText('Введи щонайменше 2 символи')).toBeInTheDocument()
+})
+
+test('shows an error when /api/me fails', async () => {
+  mock()
+  server.use(http.get('/api/me', () => HttpResponse.json({}, { status: 500 })))
+  renderSearch()
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
 })

@@ -263,8 +263,10 @@ app:
     day: "Good afternoon"
     evening: "Good evening"
     night: "Good night"
+  loading: "Loading…"
   error:
     generic: "Something went wrong. Please try again."
+    retry: "Retry"
     offline: "No connection. Check your internet."
   bible:
     title: "Bible"

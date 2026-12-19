@@ -14,6 +14,12 @@ test('useSearch does not fetch for queries shorter than 2 chars', async () => {
   expect(calls).toBe(0)
 })
 
+test('useSearch does not fetch with an empty translation', async () => {
+  const { result } = renderHook(() => useSearch('свет', '', null), { wrapper: TestProviders })
+  await new Promise((r) => setTimeout(r, 30))
+  expect(result.current.fetchStatus).toBe('idle')
+})
+
 test('useSearch sends q, translation and testament', async () => {
   let url = ''
   server.use(

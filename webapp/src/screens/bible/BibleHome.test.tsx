@@ -96,3 +96,18 @@ test('shows an error with retry when /api/me fails', async () => {
   expect(await screen.findByRole('alert')).toBeInTheDocument()
   expect(screen.getByRole('button')).toBeInTheDocument()
 })
+
+test('shows an error when the books request fails', async () => {
+  mock([])
+  server.use(http.get('/api/bible/:tr/books', () => HttpResponse.json({}, { status: 500 })))
+  renderHome()
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+})
+
+test('a topics failure degrades silently', async () => {
+  mock([book('gn', 'Буття', 'ot', 50)])
+  server.use(http.get('/api/topics', () => HttpResponse.json({}, { status: 500 })))
+  renderHome()
+  expect(await screen.findByText('Буття')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})

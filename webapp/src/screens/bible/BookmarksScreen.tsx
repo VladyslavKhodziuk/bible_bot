@@ -12,7 +12,7 @@ export function BookmarksScreen() {
   const list = useBookmarks()
   const remove = useRemoveBookmark()
   useBackButton('/bible')
-  if (list.isError) return <ScreenError message={t('app.error.generic')} onRetry={() => void list.refetch()} />
+  if (list.isError) return <ScreenError message={t('app.error.generic')} retryLabel={t('app.error.retry')} onRetry={() => void list.refetch()} />
   if (!list.data) return null
   const { items, total } = list.data
   return (
