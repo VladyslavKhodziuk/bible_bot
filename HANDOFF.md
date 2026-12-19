@@ -1,6 +1,6 @@
 # HANDOFF — переезд Bible Way на Telegram Mini App
 
-Состояние на 2026-12-18. Ветка `feature/mini-app-stage-0-foundation`, PR [#18](https://github.com/VladyslavKhodziuk/bible_bot/pull/18) в `main`, не смёрджен. Владелец пишет по-русски: все ответы ему — по-русски.
+Состояние на 2026-12-19. **Этапы 0–4 готовы**, этапы 1–4 закоммичены в ветку `feature/mini-app-stage-1-bible` (рабочая копия `bible_bot_stage1`, git worktree), **ничего не запушено и не смёрджено**. Следующий — **этап 5 «Профиль»** (раздел в конце файла). Этап 0 — PR [#18](https://github.com/VladyslavKhodziuk/bible_bot/pull/18), смёрджен в `main`. Владелец пишет по-русски: все ответы ему — по-русски.
 
 ## Цель
 
@@ -74,7 +74,7 @@
 
 **Руками владельца:** бэкап и снимок данных перед мёрджем (`DEPLOY.md` A6.1), после выкладки `verify_data.py compare`; Railway-домен и `WEBAPP_URL` (A6.2); 13 картинок по спецификации; решить про сторонние скиллы. Регистрацию в @BotFather **не делать** до этапа 8.
 
-**Этапы впереди** (подробный план есть только у этапа 0):
+**Этапы** (подробные планы этапов 0–4 лежат в `docs/superpowers/plans/`; 0–4 готовы, дальше — 5):
 1. Библия
 2. Главная
 3. Планы чтения (несколько активных, до 3)
@@ -165,14 +165,9 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 
 ## Следующий конкретный шаг
 
-1. Дождаться и посмотреть результат первого запуска CI на PR #18 (при падении Auto-fix разбудит сессию); владелец решает про мёрдж после бэкапа (A6.1).
-2. Начать **новую сессию** (этап 1 «Библия») с сообщения:
+Начать **новую сессию** для этапа 5 «Профиль» (раздел в конце файла) с промпта из подраздела «Промпт для нового чата (этап 5)». Сначала — открытые вопросы владельцу, потом план, потом «согласен», потом разработка.
 
-> Прочитай CLAUDE.md и HANDOFF.md, перескажи, что понял, и предложи первый шаг. Код пока не трогай.
-
-3. **Дизайн этапа 1 уже согласован и одобрен владельцем** (2026-12-18): `docs/superpowers/specs/2026-12-18-mini-app-stage-1-bible-design.md`. Обсуждать экран заново не нужно. После мёрджа PR #18: superpowers:writing-plans → подробный план этапа 1 по этому дизайну и реальному коду (`docs/superpowers/plans/…-stage-1-bible.md`), затем subagent-driven-development. Схему (`chapter_reads`, `reading_positions`, `bookmarks.translation`, миграция) в плане и ревью — на Opus. Лимит закладок поднят до 200 (и в боте) — решение владельца.
-
-## Этап 4 «Молитвы» (начат 2026-12-19, плана ещё нет)
+## Этап 4 «Молитвы» (готов 2026-12-19, 10 коммитов a5f465d…607299f)
 
 Состояние: этап 3 закончен и проверен (см. выше), ветка `feature/mini-app-stage-1-bible`, ничего не запушено. Для этапа 4 только прочитан код, правок нет. Модель: схему и план пишет **Opus**, экраны и тесты — Sonnet, финальное ревью — Opus.
 
@@ -187,3 +182,65 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 Ответы владельца (2026-12-19): throttle — только на запись (снять с `GET /me`, тем, списка закладок; в молитвах — на «Аминь», избранное, записи просьб); в «Моих молитвах» — фильтр по метке + поиск по тексту (на клиенте), свежие сверху; просьбу можно редактировать (заголовок, текст, метка); лимит 200 — все не удалённые (активные + услышанные).
 
 **Где остановились (2026-12-19):** план согласован владельцем; задачи 1–6 этапа 4 сделаны (план `docs/superpowers/plans/2026-12-19-mini-app-stage-4-prayers.md`): throttle только на запись (f4dff5c); таблица `prayer_requests` + `PrayerRequestService` (лимит 200 одной условной вставкой, очистка удалённых через 30 дней в `_maintenance`) и ревью Opus — найдено и исправлено: параметры SQL попадали в трейсбеки (`hide_parameters=True` в `database.py`); `/api/prayers/*` (молитва дня по поясу пользователя, «Аминь», темы, случайная, избранное, просьбы); тексты `app.prayers.*` + `pray.counter.*` в экспорте i18n; экраны `webapp/src/screens/prayers/`; e2e `webapp/e2e/prayers.spec.ts`. Фикстура e2e больше не считает `net::ERR_ABORTED` проблемой (навигация обрывала запросы — флак в home/plans). Полный прогон этапа 4: pytest 360 passed, покрытие 96,44 %; ruff, mypy, eslint, tsc зелёные; vitest 128; `pnpm build`; Playwright 11 passed. Для e2e вне основной папки: `E2E_PYTHON=<путь к bible_bot/venv/bin/python>`. Не проверено: телефон в настоящем Telegram, миграция (таблица новая, `create_all`) на копии реальной базы — шаг владельца. Финальное ревью Opus (задача 7) сделано: чужие id → 404, лимит 200 без гонки, тексты просьб не попадают в логи (включая трейсбеки SQL), алерты, ответ 422 и аналитику; «Аминь» по поясу пользователя. Исправлено: даты просьб приходят в UTC без зоны и читались как местные (be9c821, `fromUtc`). Отложено: у `prayer_favorites` нет уникального индекса (как в боте) — двойной PUT в узкое окно может дать дубль строки (кнопка блокируется на время запроса); при необходимости — миграция с дедупликацией. Молитва покаяния — отдельной задачей до этапа 8; уведомления о молитве — этап 5. Следующий шаг: проверка владельцем руками локально, затем этап 5 «Профиль» (Sonnet). Пуш и мёрдж — только по «да» владельца.
+
+### Итог этапа 4 одним списком (для быстрого старта)
+
+- Коммиты: a5f465d план · f4dff5c throttle только на запись · 13c8f73 таблица и сервис · 6add608 `hide_parameters` · 859124d API · 93c290d тексты · 31ae545 экраны · 053528b e2e и доки · be9c821 даты UTC · 607299f HANDOFF.
+- Новые файлы: `services/prayer_request_service.py`, `api/routers/prayers.py`, `tests/services/test_prayer_request_service.py`, `tests/api/test_prayers.py`, `webapp/src/api/prayers.ts`, `webapp/src/screens/prayers/*` (`TodayTab`, `RequestsTab`, `RequestEditor`, `FavoritesTab`, `TopicsScreen`, `TopicPrayer`, `PrayerCard`, `CounterNote`, `lib.ts`, `prayers.css`), `webapp/src/screens/Prayers.test.tsx`, `webapp/e2e/prayers.spec.ts`.
+- Изменено вне молитв: `api/app.py` и роутеры `me`/`topics`/`bookmarks` (throttle только на запись), `database.py` (`hide_parameters=True`), `services/i18n.py` (экспорт `pray.counter.*`), `services/counter_display.py` (`prayer_counter_kind`), `services/scheduler.py` (`purge_deleted` в `_maintenance`), `webapp/e2e/fixtures.ts` (`net::ERR_ABORTED` не проблема), `webapp/src/app/router.tsx` (`/prayers/*`), `scripts/e2e_server.py` (`PrayerService.load()`), списки ruff/mypy/покрытия в `pyproject.toml`, `.github/workflows/ci.yml`, `CLAUDE.md`.
+- Последний полный прогон (2026-12-19, до правки дат): pytest 360, покрытие 96,44 %; ruff, mypy, eslint, tsc зелёные; vitest 128 (+2 после правки дат); `pnpm build`; Playwright 11 passed (3 прогона подряд).
+
+### Уроки этапа 4 (грабли, которые съели время)
+
+- **e2e вне основной папки:** `E2E_PYTHON=/home/vlady/code/github.com/VladyslavKhodziuk/bible_bot/venv/bin/python pnpm e2e` (в worktree нет `venv`, по умолчанию ищется `../venv/bin/python`). pnpm — `export PATH=$HOME/.local/bin:$PATH`.
+- **vitest и `useT`:** словарь грузится после `/api/me`; до этого `t()` возвращает `''`. В тестах сначала дождаться переведённой надписи (`await screen.findByRole('button', { name: '…' })`), потом искать по имени.
+- **e2e и нативные кнопки Telegram:** внутри мока MainButton — это `TelegramGameProxy.receiveEvent('main_button_pressed', '')`; подтверждение `popup` — `receiveEvent('popup_closed', { button_id: 'ok' })` (`window.confirm` в Telegram-моке не вызывается). Обычной кнопки-дубля при этом нет.
+- **Управляемый чекбокс** в Playwright — `.click()`, не `.check()` (состояние меняется только после ответа сервера).
+- **Даты из API** — UTC без зоны; на фронте читать через `fromUtc` (`webapp/src/screens/prayers/lib.ts`), иначе сдвиг на день около полуночи. При желании вынести в общий `lib` на этапе 5 (закладки тоже показывают `created_at`).
+- **Приватность:** aiosqlite на уровне DEBUG пишет параметры SQL; в проде логирование не ниже INFO.
+- Prettier в проекте не обязателен (старый код ему не соответствует); обязательны eslint и tsc.
+- Модель переключать через `set_session_model` (`session_id: "self"`); в auto mode первый вызов может вернуться с просьбой повторить с полем `session` — повторить ровно с ним.
+
+## Этап 5 «Профиль» (не начат; плана нет)
+
+**Модель:** план — Sonnet; разработка — Sonnet; **на Opus переключаться** для задач с часовым поясом, языком и уведомлениями (влияют на время рассылок всем), для Stars-платежей (`Donation`, `PreCheckoutQuery`) и для финального ревью. Скиллы: `ponytail:ponytail`, TDD; бэкенд — `python-best-practices`, `code:api-design`, `ai:telegram-bots` (Stars, `createInvoiceLink`), `devops:security-basics`; фронтенд — `telegram-mini-app-skill` (`openInvoice`, MainButton, BackButton, haptics), `web:react-next`.
+
+**Что должно получиться** (дорожная карта `docs/superpowers/plans/2026-12-18-mini-app-migration.md`, раздел «Этап 5»; дизайн `docs/superpowers/specs/2026-12-18-mini-app-migration-design.md`, таблица функций):
+- Шапка: аватар из `initData.user.photo_url` (нет — буква имени), имя.
+- Статистика: «главы прочитано» (подпись «с момента запуска»), «дней со Словом», «дней в молитве», активные планы (до 3).
+- Закладки (избранные стихи) — экран уже есть в Библии (`webapp/src/screens/bible/BookmarksScreen.tsx`): ссылка, не копия.
+- Настройки: язык UI (4), перевод (7), часовой пояс — **никогда не перезаписывать молча**; если зона браузера (`Intl.DateTimeFormat().resolvedOptions().timeZone`) отличается от сохранённой, один раз предложить «Обновить пояс на X?».
+- Уведомления: стих дня (вкл/время), молитва дня (вкл/время), каждый активный план (уже есть на экране прогресса плана — ссылка).
+- Помощь: FAQ (`faq.q.*` / `faq.a.*` в локалях, уже экспортируются в `/api/i18n`), отзыв / баг / идея, вопрос автору.
+- Донаты: Stars через `createInvoiceLink` + `openInvoice`; внешние ссылки по тем же правилам, что `keyboards/donate.py` (Monobank — uk/ru, Bizum — испанский пояс `SPAIN_ZONES`, Revolut/PayPal/Crypto — всем; кнопка только при непустой переменной окружения).
+- История планов и «Пройти снова» — **перенесено сюда с этапа 3** (решение владельца).
+
+**Что уже есть в коде (читать перед планом, через `graphify`):**
+- `api/routers/me.py`: `GET /api/me` (`MeOut`: `tg_id, first_name, lang, translation, timezone, reading_days, prayer_days, chapters_read`), `PATCH /api/me/settings` (`SettingsIn` — **только `translation`**), `POST /api/me/counter/explained`. Throttle — только на записи.
+- `services/user_service.py`: `set_language`, `set_translation`, `set_notifications(tg_id, enabled, time?)`, `set_prayer_notifications`, `set_timezone` — все делают `UserService.forget`.
+- `services/timezones.py`: `is_valid`, `local_today`, `local_hhmm`, `label`, `offset_label`, `SPAIN_ZONES`, `resolve_user_timezone`.
+- `models.User`: `notifications_enabled`/`notification_time` (стих дня, по умолчанию 09:00), `prayer_notifications_enabled`/`prayer_notification_time` (по умолчанию вкл, 10:00), `timezone`, `lang`, `translation`.
+- Бот: `handlers/settings.py`, `handlers/notifications.py` (хаб), `handlers/prayer_notifications.py`, `handlers/donate.py` (Stars: `_send_invoice`, `pre_checkout_query` всегда `ok=True`, `successful_payment` → `DonateService.add` + уведомление админам), `handlers/feedback.py` + `services/feedback_service.py` (4 вида: idea/bug/review/question; группы `FEEDBACK_*_CHAT_ID`, иначе `ADMIN_IDS`; `FeedbackRelay` — ответ админа реплаем доходит пользователю), `handlers/cabinet.py`, `config.py` (`DONATE_*`, `DONATE_STAR_PRESETS`, `DONATE_STARS_MIN/MAX`).
+- Фронт: `webapp/src/screens/Profile.tsx` — заглушка; `TranslationPicker.tsx` в `screens/bible/` (переиспользовать); `useMainButton`/`confirmAction` в `screens/plans/lib.ts`; `useBackButton` в `screens/bible/lib/`.
+
+**Риски (проверить в плане):**
+- Смена языка должна мгновенно менять интерфейс: `useT` берёт язык из `me` → после `PATCH` инвалидировать `me` и `i18n`.
+- Смена пояса/времени меняет минуту рассылки: тест, что планировщик берёт новое значение; время валидировать `^([01]\d|2[0-3]):[0-5]\d$`.
+- Stars из Mini App: invoice-ссылку создаёт бот (`bot.create_invoice_link`, `currency="XTR"`) — API нужен доступ к `Bot` (как у `AlertService`), сумма только из `DONATE_STARS_MIN..MAX`; запись `Donation` по-прежнему только в `successful_payment` бота, не из API.
+- Отзыв из Mini App: те же группы и `FeedbackRelay`, чтобы ответ админа доходил; текст — личные данные (не логировать); throttle.
+- Пользователи, созданные через API до `/start` (известно с этапа 0) — онбординг на этапе 8, здесь не трогать.
+
+**Открытые вопросы владельцу (задать до плана):**
+1. Смена пояса: только выбор из списка или ещё и предложение по зоне браузера (по дизайну — одноразовое предложение)?
+2. Донаты в приложении: Stars + внешние ссылки сразу, или Stars позже (нужна проверка в тестовом окружении Telegram)?
+3. История планов: только список завершённых/оставленных + «Пройти снова», или ещё статистика по плану?
+4. Отзыв/баг/идея — нужны ли вложения (скриншот) или только текст, как в боте?
+
+### Промпт для нового чата (этап 5)
+
+> Прочитай CLAUDE.md и HANDOFF.md в /home/vlady/code/github.com/VladyslavKhodziuk/bible_bot_stage1 (рабочая копия, ветка feature/mini-app-stage-1-bible; venv только в ../bible_bot/venv; pnpm в ~/.local/bin; e2e — с E2E_PYTHON=/home/vlady/code/github.com/VladyslavKhodziuk/bible_bot/venv/bin/python). Перескажи по-русски, где остановились: этапы 1–4 готовы и закоммичены, ничего не запушено; следующий — этап 5 «Профиль» (раздел в конце HANDOFF.md, плана ещё нет). Прочитай там «Итог этапа 4», «Уроки этапа 4» и «Этап 5».
+>
+> Правила: отвечай по-русски. План этапа пиши на Sonnet, разработку (экраны, API, тесты) веди на Sonnet; на Opus переключайся для часового пояса/языка/уведомлений, Stars-платежей и финального ревью; модель переключай сам через set_session_model. Скиллы по таблице из CLAUDE.md (ponytail, python-best-practices, telegram-mini-app-skill, web:react-next; для Stars — ai:telegram-bots). Никогда не запускай main.py с поддельным токеном и не трогай настоящий bot.db. Пуш и мёрдж — только по моему прямому «да». Полный прогон тестов один раз в конце этапа. Коммиты по-русски: тип(область): суть.
+>
+> Задача: начни этап 5. Сначала прочитай api/routers/me.py, services/user_service.py (set_*), services/timezones.py, handlers/settings.py, handlers/notifications.py, handlers/prayer_notifications.py, handlers/donate.py, handlers/feedback.py, services/feedback_service.py, keyboards/donate.py, webapp/src/screens/Profile.tsx и образец плана docs/superpowers/plans/2026-12-19-mini-app-stage-4-prayers.md. Задай мне открытые вопросы из раздела «Этап 5» в HANDOFF. Затем напиши план в docs/superpowers/plans/<дата>-mini-app-stage-5-profile.md и дождись моего «согласен» перед разработкой.
+
