@@ -12,6 +12,7 @@ import signal
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -39,6 +40,16 @@ from services.prayer_service import PrayerService  # noqa: E402
 from services.topic_service import TopicService  # noqa: E402
 
 
+class _StubBot:
+    """Вместо aiogram.Bot: ни одного запроса к api.telegram.org."""
+
+    async def create_invoice_link(self, **kwargs: object) -> str:
+        return "https://t.me/$e2e-invoice"
+
+    async def send_message(self, chat_id: int, text: str, **kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(message_id=1)
+
+
 async def main() -> None:
     dist = ROOT / "webapp" / "dist"
     if not (dist / "index.html").is_file():
@@ -51,7 +62,7 @@ async def main() -> None:
     TopicService.load()
     PlanService.load()
     PrayerService.load()
-    app = create_app(static_dir=dist)
+    app = create_app(static_dir=dist, bot=_StubBot())  # type: ignore[arg-type]
     config = uvicorn.Config(app, host="127.0.0.1", port=E2E_PORT, log_level="warning")
     server = uvicorn.Server(config)
     # Playwright останавливает сервер SIGTERM'ом: гасим его штатно, чтобы finally
