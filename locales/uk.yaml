@@ -253,6 +253,21 @@ app:
     chapters_many: "{count} розділів"
     chapters_other: "{count} розділу"
 
+  home:
+    continue_title: "Продовжити читання"
+    continue_plan: "{plan} · день {day} з {total}"
+    continue_position: "{book} {chapter}"
+    continue_cta: "Продовжити"
+    verse_title: "Вірш дня"
+    verse_bookmark: "У закладки"
+    verse_bookmarked: "У закладках"
+    verse_share: "Поділитися"
+    wisdom_title: "Роздум дня"
+    days_one: "{count} день зі Словом"
+    days_few: "{count} дні зі Словом"
+    days_many: "{count} днів зі Словом"
+    days_other: "{count} дня зі Словом"
+
 faq:
   title: |-
     ❓ <b>Відповіді на часті запитання</b>

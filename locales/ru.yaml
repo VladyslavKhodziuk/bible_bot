@@ -311,6 +311,21 @@ app:
     chapters_many: "{count} глав"
     chapters_other: "{count} главы"
 
+  home:
+    continue_title: "Продолжить чтение"
+    continue_plan: "{plan} · день {day} из {total}"
+    continue_position: "{book} {chapter}"
+    continue_cta: "Продолжить"
+    verse_title: "Стих дня"
+    verse_bookmark: "В закладки"
+    verse_bookmarked: "В закладках"
+    verse_share: "Поделиться"
+    wisdom_title: "Размышление дня"
+    days_one: "{count} день со Словом"
+    days_few: "{count} дня со Словом"
+    days_many: "{count} дней со Словом"
+    days_other: "{count} дня со Словом"
+
 faq:
   title: |-
     ❓ <b>Ответы на частые вопросы</b>

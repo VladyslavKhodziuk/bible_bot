@@ -302,6 +302,19 @@ app:
     chapters_one: "{count} chapter"
     chapters_other: "{count} chapters"
 
+  home:
+    continue_title: "Continue reading"
+    continue_plan: "{plan} · day {day} of {total}"
+    continue_position: "{book} {chapter}"
+    continue_cta: "Continue"
+    verse_title: "Verse of the day"
+    verse_bookmark: "Bookmark"
+    verse_bookmarked: "In bookmarks"
+    verse_share: "Share"
+    wisdom_title: "Reflection of the day"
+    days_one: "{count} day with the Word"
+    days_other: "{count} days with the Word"
+
 faq:
   title: |-
     ❓ <b>Frequently asked questions</b>
