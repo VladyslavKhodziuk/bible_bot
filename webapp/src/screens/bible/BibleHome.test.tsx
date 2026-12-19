@@ -28,7 +28,7 @@ function mock(books: ReturnType<typeof book>[]) {
     http.get('/api/i18n/:lang', () => HttpResponse.json(dict)),
     http.get('/api/bible/:tr/books', () => HttpResponse.json(books)),
     http.get('/api/topics', () => HttpResponse.json(topics)),
-    http.get('/api/bookmarks', () => HttpResponse.json([{ id: 1 }, { id: 2 }])),
+    http.get('/api/bookmarks', () => HttpResponse.json({ items: [{ id: 1 }, { id: 2 }], total: 2, max: 200 })),
   )
 }
 

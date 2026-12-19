@@ -3,6 +3,7 @@ import { apiFetch } from './client'
 import type { components } from './schema'
 
 export type BookmarkOut = components['schemas']['BookmarkOut']
+export type BookmarksOut = components['schemas']['BookmarksOut']
 export type BookmarkIn = components['schemas']['BookmarkIn']
 
 const json = (method: string, body: unknown): RequestInit => ({
@@ -12,7 +13,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 })
 
 export function useBookmarks() {
-  return useQuery({ queryKey: ['bookmarks'], queryFn: () => apiFetch<BookmarkOut[]>('/api/bookmarks') })
+  return useQuery({ queryKey: ['bookmarks'], queryFn: () => apiFetch<BookmarksOut>('/api/bookmarks') })
 }
 
 // A bookmark changes the list and the marks inside open chapters.

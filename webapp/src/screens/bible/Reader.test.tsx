@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
@@ -13,6 +13,7 @@ const dict = {
   'app.error.generic': 'Щось пішло не так',
   'app.bible.title': 'Біблія',
   'app.bible.translation': 'Переклад',
+  'app.bible.verse_add_bookmark': 'В закладки',
   'app.bible.font_size': 'Розмір шрифту',
   'app.bible.prev': 'Назад',
   'app.bible.next': 'Далі',
@@ -58,11 +59,13 @@ let readReply: () => Response
 let explained: number
 let me: typeof meFixture
 let booksFor: (tr: string) => typeof books
+let marks: Record<string, number>
 
 beforeEach(() => {
   reads = []
   gets = []
   explained = 0
+  marks = {}
   me = { ...meFixture }
   readReply = () => HttpResponse.json({ reading_days: 1, chapters_read: 1, kind: null, milestone: null })
   booksFor = () => books
@@ -77,7 +80,7 @@ beforeEach(() => {
     http.get('/api/bible/:tr/books', ({ params }) => HttpResponse.json(booksFor(String(params.tr)))),
     http.get('/api/bible/:tr/:ab/:ch', ({ params }) => {
       gets.push(`${String(params.ab)}/${String(params.ch)}`)
-      return HttpResponse.json(chapter(String(params.ab), Number(params.ch)))
+      return HttpResponse.json(chapter(String(params.ab), Number(params.ch), { bookmarks: marks }))
     }),
     http.post('/api/bible/read', async ({ request }) => {
       reads.push(await request.json())
@@ -88,7 +91,7 @@ beforeEach(() => {
       return new HttpResponse(null, { status: 204 })
     }),
     http.get('/api/topics', () => HttpResponse.json([])),
-    http.get('/api/bookmarks', () => HttpResponse.json([])),
+    http.get('/api/bookmarks', () => HttpResponse.json({ items: [], total: 0, max: 200 })),
   )
 })
 
@@ -235,4 +238,36 @@ test('shows an error with retry when /api/me fails', async () => {
   server.use(http.get('/api/me', () => new HttpResponse(null, { status: 500 })))
   renderReader()
   expect(await screen.findByRole('alert')).toBeInTheDocument()
+})
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+test('a long press on a verse opens the sheet and highlights it; a short tap does not', async () => {
+  renderReader()
+  const verse = (await screen.findByText('Текст 3')).closest('p')!
+  fireEvent.pointerDown(verse, { clientX: 5, clientY: 5 })
+  fireEvent.pointerUp(verse)
+  await wait(600)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  fireEvent.pointerDown(verse, { clientX: 5, clientY: 5 })
+  await wait(600)
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  expect(verse).toHaveClass('reader__verse--sel')
+})
+
+test('scrolling (pointer moves) cancels the long press', async () => {
+  renderReader()
+  const verse = (await screen.findByText('Текст 3')).closest('p')!
+  fireEvent.pointerDown(verse, { clientX: 5, clientY: 5 })
+  fireEvent.pointerMove(verse, { clientX: 5, clientY: 60 })
+  await wait(600)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('a bookmarked verse is marked with 🔖', async () => {
+  marks = { '3': 11 }
+  renderReader()
+  const verse = (await screen.findByText('Текст 3')).closest('p')!
+  expect(verse).toHaveTextContent('🔖')
+  expect(screen.getByText('Текст 4').closest('p')).not.toHaveTextContent('🔖')
 })

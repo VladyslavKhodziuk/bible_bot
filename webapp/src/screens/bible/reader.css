@@ -141,3 +141,11 @@
 .reader__where {
   flex: 1;
 }
+
+.reader__verse--sel {
+  background: var(--color-surface-strong);
+}
+
+.reader__verse {
+  -webkit-touch-callout: none;
+}

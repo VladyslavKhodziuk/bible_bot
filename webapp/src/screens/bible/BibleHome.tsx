@@ -22,7 +22,7 @@ function Loaded({ me }: { me: MeOut }) {
   const notice = (useLocation().state as { notice?: string } | null)?.notice
   const books = useBooks(me.translation).data ?? []
   const topics = useTopics().data ?? []
-  const bookmarks = useBookmarks().data ?? []
+  const bookmarks = useBookmarks().data?.total ?? 0
   const ot = books.filter((b) => b.testament !== 'nt')
   const nt = books.filter((b) => b.testament === 'nt')
   const [picked, setPicked] = useState<'ot' | 'nt' | null>(null)
@@ -58,7 +58,7 @@ function Loaded({ me }: { me: MeOut }) {
         ))}
       </ul>
       <Link to="/bible/bookmarks" className="bible-home__bookmarks tap">
-        🔖 {t('app.bible.bookmarks_row', { count: bookmarks.length })}
+        🔖 {t('app.bible.bookmarks_row', { count: bookmarks })}
       </Link>
       <div className="bible-home__seg">
         {(['ot', 'nt'] as const).map((s) => (

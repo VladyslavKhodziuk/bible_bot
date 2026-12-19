@@ -7,18 +7,26 @@ import { useT } from '../../i18n/useT'
 import { CounterCard } from './CounterCard'
 import { FONT_STEPS, loadFontStep, saveFontStep } from './lib/fontSize'
 import { useBackButton } from './lib/useBackButton'
+import { useLongPress } from './lib/useLongPress'
 import { ReaderBar } from './ReaderBar'
 import { ScreenError } from './ScreenError'
 import { TranslationPicker } from './TranslationPicker'
+import { VerseSheet } from './VerseSheet'
 import './reader.css'
 
-const Verses = memo(function Verses({ verses, hit }: { verses: string[]; hit: number }) {
-  return verses.map((text, i) => (
-    <p key={i} id={`v-${i + 1}`} className={i + 1 === hit ? 'reader__verse reader__verse--hit' : 'reader__verse'}>
-      <span className="reader__num">{i + 1}</span>
-      <span>{text}</span>
-    </p>
-  ))
+type VersesProps = { verses: string[]; hit: number; marks: Record<string, number>; sel: number }
+
+const Verses = memo(function Verses({ verses, hit, marks, sel }: VersesProps) {
+  return verses.map((text, i) => {
+    const v = i + 1
+    const cls = ['reader__verse', v === hit && 'reader__verse--hit', v === sel && 'reader__verse--sel']
+    return (
+      <p key={v} id={`v-${v}`} data-v={v} className={cls.filter(Boolean).join(' ')}>
+        <span className="reader__num">{marks[String(v)] ? '🔖' : v}</span>
+        <span>{text}</span>
+      </p>
+    )
+  })
 })
 
 export function Reader() {
@@ -44,6 +52,8 @@ function Loaded({ me }: { me: MeOut }) {
   const [card, setCard] = useState<(ReadOut & { kind: NonNullable<ReadOut['kind']> }) | null>(null)
   const lastRead = useRef('')
   const shown = useRef(new Set<string>()) // parallel POSTs may both return a card: show each once
+  const [sel, setSel] = useState(0)
+  const press = useLongPress(setSel)
   const closeCard = useCallback(() => setCard(null), [])
   useBackButton(`/bible/book/${abbrev}`)
 
@@ -108,9 +118,10 @@ function Loaded({ me }: { me: MeOut }) {
       <h1 id="reader-top">
         {chap.data.book_name} {chap.data.chapter}
       </h1>
-      <div data-testid="verses" style={{ fontSize: FONT_STEPS[step] }}>
-        <Verses verses={chap.data.verses} hit={hit} />
+      <div data-testid="verses" style={{ fontSize: FONT_STEPS[step] }} {...press}>
+        <Verses verses={chap.data.verses} hit={hit} marks={chap.data.bookmarks} sel={sel} />
       </div>
+      {sel > 0 && <VerseSheet chap={chap.data} verse={sel} onClose={() => setSel(0)} />}
       <ReaderBar chap={chap.data} />
     </section>
   )
