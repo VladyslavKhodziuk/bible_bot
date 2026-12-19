@@ -16,7 +16,7 @@ const dict = {
 function renderGrid(abbrev: string) {
   server.use(
     http.get('/api/i18n/:lang', () => HttpResponse.json(dict)),
-    http.get('/api/bible/:tr/books', () => HttpResponse.json([{ abbrev: 'gn', name: 'Буття', testament: 'ot', chapters: 50 }])),
+    http.get('/api/bible/:tr/books', () => HttpResponse.json({ items: [{ abbrev: 'gn', name: 'Буття', testament: 'ot', chapters: 50 }] })),
     http.get('/api/topics', () => HttpResponse.json([])),
     http.get('/api/bookmarks', () => HttpResponse.json([])),
   )

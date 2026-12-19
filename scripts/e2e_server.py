@@ -25,12 +25,16 @@ os.environ["BOT_TOKEN"] = E2E_BOT_TOKEN
 os.environ["GEMINI_API_KEY"] = "test"
 os.environ["BOT_DATA_DIR"] = str(DATA_DIR)
 os.environ["ADMIN_IDS"] = "1"
+# Один пользователь e2e делает пачки запросов быстрее лимита бота (15 за 3 с).
+os.environ["THROTTLE_MAX_EVENTS"] = "1000"
 
 import uvicorn  # noqa: E402
 
 import models  # noqa: E402,F401  (регистрирует таблицы)
 from api.app import create_app  # noqa: E402
 from database import engine, init_db, run_migrations  # noqa: E402
+from services.bible_service import BibleService  # noqa: E402
+from services.topic_service import TopicService  # noqa: E402
 
 
 async def main() -> None:
@@ -41,6 +45,8 @@ async def main() -> None:
     assert db_path.is_relative_to(DATA_DIR), f"e2e смотрит не во временную БД: {db_path}"
     await init_db()
     await run_migrations()
+    BibleService.load()
+    TopicService.load()
     app = create_app(static_dir=dist)
     config = uvicorn.Config(app, host="127.0.0.1", port=E2E_PORT, log_level="warning")
     server = uvicorn.Server(config)

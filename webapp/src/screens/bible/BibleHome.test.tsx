@@ -26,7 +26,7 @@ const topics = Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, name: `Те�
 function mock(books: ReturnType<typeof book>[]) {
   server.use(
     http.get('/api/i18n/:lang', () => HttpResponse.json(dict)),
-    http.get('/api/bible/:tr/books', () => HttpResponse.json(books)),
+    http.get('/api/bible/:tr/books', () => HttpResponse.json({ items: books })),
     http.get('/api/topics', () => HttpResponse.json(topics)),
     http.get('/api/bookmarks', () => HttpResponse.json({ items: [{ id: 1 }, { id: 2 }], total: 2, max: 200 })),
   )

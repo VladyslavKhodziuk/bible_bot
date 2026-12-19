@@ -80,7 +80,7 @@ beforeEach(() => {
     http.get('/api/bible/translations', () =>
       HttpResponse.json({ current: me.translation, items: [{ code: 'ua_ogienko', name_key: 'translation_names.ua_ogienko' }, { code: 'ua_khomenko', name_key: 'translation_names.ua_khomenko' }] }),
     ),
-    http.get('/api/bible/:tr/books', ({ params }) => HttpResponse.json(booksFor(String(params.tr)))),
+    http.get('/api/bible/:tr/books', ({ params }) => HttpResponse.json({ items: booksFor(String(params.tr)) })),
     http.get('/api/bible/:tr/:ab/:ch', ({ params }) => {
       if (missingIn === params.tr) return HttpResponse.json({ error: 'not_found' }, { status: 404 })
       gets.push(`${String(params.ab)}/${String(params.ch)}`)

@@ -28,7 +28,7 @@ export function useTranslations() {
 export function useBooks(translation: string) {
   return useQuery({
     queryKey: ['books', translation],
-    queryFn: () => apiFetch<BookOut[]>(`/api/bible/${translation}/books`),
+    queryFn: async () => (await apiFetch<{ items: BookOut[] }>(`/api/bible/${translation}/books`)).items,
     staleTime: Infinity,
   })
 }
