@@ -34,6 +34,7 @@ import uvicorn  # noqa: E402
 import models  # noqa: E402,F401  (регистрирует таблицы)
 from api.app import create_app  # noqa: E402
 from database import engine, init_db, run_migrations  # noqa: E402
+import services.ai_pastor_service as ai_pastor_service  # noqa: E402
 from services.bible_service import BibleService  # noqa: E402
 from services.plan_service import PlanService  # noqa: E402
 from services.prayer_service import PrayerService  # noqa: E402
@@ -50,6 +51,20 @@ class _StubBot:
         return SimpleNamespace(message_id=1)
 
 
+class _StubGemini:
+    """Вместо google-genai: ни одного запроса к Google. Слово «кризис» в вопросе → [CRISIS]."""
+
+    class models:  # noqa: N801
+        @staticmethod
+        def generate_content(*, model: str, contents: list, config: object) -> SimpleNamespace:
+            question = contents[-1].parts[0].text
+            marker = "[CRISIS]" if "кризис" in question.lower() else "[NORMAL]"
+            return SimpleNamespace(
+                text=f"Тестовый ответ.\n{marker}",
+                candidates=[SimpleNamespace(finish_reason=None)],
+            )
+
+
 async def main() -> None:
     dist = ROOT / "webapp" / "dist"
     if not (dist / "index.html").is_file():
@@ -62,6 +77,7 @@ async def main() -> None:
     TopicService.load()
     PlanService.load()
     PrayerService.load()
+    ai_pastor_service._client = _StubGemini()
     app = create_app(static_dir=dist, bot=_StubBot())  # type: ignore[arg-type]
     config = uvicorn.Config(app, host="127.0.0.1", port=E2E_PORT, log_level="warning")
     server = uvicorn.Server(config)
