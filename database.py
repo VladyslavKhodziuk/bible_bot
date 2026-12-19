@@ -53,20 +53,20 @@ async def init_db():
 _MIGRATIONS_SENTINEL = DATA_DIR / "migrations_applied.txt"
 
 
-def _applied_migrations() -> set[str]:
+def applied_migrations() -> set[str]:
     if not _MIGRATIONS_SENTINEL.exists():
         return set()
     return {line.strip() for line in _MIGRATIONS_SENTINEL.read_text(encoding="utf-8").splitlines() if line.strip()}
 
 
-def _mark_migration(key: str) -> None:
+def mark_migration(key: str) -> None:
     with _MIGRATIONS_SENTINEL.open("a", encoding="utf-8") as f:
         f.write(f"{key}\n")
 
 
 async def run_migrations() -> None:
     """Выполняет одноразовые SQL-миграции, которых нет в Base.metadata."""
-    applied = _applied_migrations()
+    applied = applied_migrations()
 
     # 2026-06: молитва по умолчанию включена в 10:00, план — в 20:00.
     # Старые юзеры были созданы с дефолтами False/08:00 и 19:00; приводим к новым.
@@ -79,7 +79,7 @@ async def run_migrations() -> None:
             await conn.execute(text(
                 "UPDATE plan_progress SET notification_time = '20:00'"
             ))
-        _mark_migration(key)
+        mark_migration(key)
         logger.info("Миграция '%s' применена: дефолты уведомлений выставлены всем существующим юзерам/планам", key)
 
     # 2026-12: индексы под поминутную выборку получателей в services/scheduler.py.
@@ -94,7 +94,7 @@ async def run_migrations() -> None:
                 "CREATE INDEX IF NOT EXISTS ix_users_tz_prayer_notification_time "
                 "ON users (timezone, prayer_notification_time)"
             ))
-        _mark_migration(key)
+        mark_migration(key)
         logger.info("Миграция '%s' применена: индексы планировщика", key)
 
     # 2026-12: перевод закладки (Mini App пересчитывает номер стиха между переводами).
@@ -105,7 +105,7 @@ async def run_migrations() -> None:
             columns = {row[1] for row in (await conn.execute(text("PRAGMA table_info(bookmarks)"))).all()}
             if "translation" not in columns:
                 await conn.execute(text("ALTER TABLE bookmarks ADD COLUMN translation VARCHAR(20)"))
-        _mark_migration(key)
+        mark_migration(key)
         logger.info("Миграция '%s' применена: колонка bookmarks.translation", key)
 
     # 2026-12: «последнее касание» плана (текущий план бота, «Продолжить чтение»).
@@ -120,7 +120,7 @@ async def run_migrations() -> None:
                 "UPDATE plan_progress SET updated_at = COALESCE(last_completion_date || ' 00:00:00', started_at) "
                 "WHERE updated_at IS NULL"
             ))
-        _mark_migration(key)
+        mark_migration(key)
         logger.info("Миграция '%s' применена: колонка plan_progress.updated_at", key)
 
     # 2026-12: один активный экземпляр плана на юзера. Если в данных уже есть дубли,
@@ -148,7 +148,7 @@ async def run_migrations() -> None:
                 f"{len(dupes)} пар (user_id, plan_id) с несколькими active; индекс не создан, данные не тронуты",
             )
         else:
-            _mark_migration(key)
+            mark_migration(key)
             logger.info("Миграция '%s' применена: уникальный индекс активных планов", key)
 
 

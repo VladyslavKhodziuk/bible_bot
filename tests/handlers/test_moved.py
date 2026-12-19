@@ -64,3 +64,20 @@ async def test_messages_handled_only_in_private_chats(chat_type, expected):
     handler = next(h for h in moved.router.message.handlers if h.callback is moved.any_message)
     passed, _ = await handler.check(msg)
     assert passed is expected
+
+
+@pytest.mark.parametrize(("status", "word"), [("started", "запущена"), ("running", "идёт"), ("done", "уже была")])
+async def test_broadcast_command_reports_status(monkeypatch, status, word):
+    start = MagicMock(return_value=status)
+    monkeypatch.setattr(moved.scheduler, "start_moved_broadcast", start)
+    msg = _message(tg_id=1)
+    bot = MagicMock()
+    await moved.cmd_broadcast_moved(msg, bot)
+    start.assert_called_once_with(bot, 1)
+    assert word in msg.answer.await_args.args[0]
+
+
+@pytest.mark.parametrize(("tg_id", "expected"), [(1, True), (7, False)])
+async def test_broadcast_command_is_admin_only(monkeypatch, tg_id, expected):
+    monkeypatch.setattr(config, "ADMIN_IDS", [1])
+    assert moved.is_admin(_message(tg_id=tg_id)) is expected

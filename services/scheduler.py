@@ -10,10 +10,11 @@ from aiogram import Bot
 from aiogram.exceptions import (
     TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter, TelegramServerError,
 )
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardRemove
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select, or_
 
+import database
 from database import async_session
 from models import User, PlanProgress
 from services.bible_service import BibleService
@@ -66,8 +67,8 @@ async def _unsubscribe(tg_id: int) -> None:
     await PlanService.disable_all_notifications(tg_id)
 
 
-async def _deliver(bot: Bot, tg_id: int, kind: str, context: str, **kwargs) -> None:
-    """Отправить пуш: один повтор при RetryAfter, отписка при блокировке бота."""
+async def _deliver(bot: Bot, tg_id: int, kind: str, context: str, **kwargs) -> bool:
+    """Отправить пуш: один повтор при RetryAfter, отписка при блокировке бота. True — доставлено."""
     try:
         try:
             await bot.send_message(chat_id=tg_id, parse_mode="HTML", **kwargs)
@@ -80,17 +81,59 @@ async def _deliver(bot: Bot, tg_id: int, kind: str, context: str, **kwargs) -> N
         if "can't initiate conversation" in str(e):
             # Открыл Mini App без /start: писать нельзя, но пуши не выключаем навсегда.
             logger.info(f"{context}: юзер {tg_id} не начинал диалог с ботом, пропускаем")
-            return
+            return False
         logger.info(f"{context}: юзер {tg_id} недоступен ({e}), отключаем пуши")
         await _unsubscribe(tg_id)
-        return
+        return False
     except Exception as e:
         logger.warning(f"{context}: не удалось отправить юзеру {tg_id}: {e}")
         AnalyticsService.record(tg_id, kind, "error")
         await _alert_if_infra(e, context)
-        return
+        return False
     logger.info(f"{context}: отправлено юзеру {tg_id}")
     AnalyticsService.record(tg_id, kind, "notif")
+    return True
+
+
+# ============ Разовая рассылка о переезде в Mini App ============
+
+MOVED_BROADCAST_KEY = "2026-12_moved_broadcast"
+_BROADCAST_PAUSE = 0.05  # ~20 сообщений в секунду — ниже общего лимита Telegram (~30/с)
+# Идущая рассылка (состояние процесса; бот — один процесс, см. CLAUDE.md «Single process only»).
+_broadcast_task: asyncio.Task | None = None
+
+
+def start_moved_broadcast(bot: Bot, admin_id: int) -> str:
+    """Запустить рассылку фоном: "started", "running" (уже идёт) или "done" (уже была)."""
+    global _broadcast_task
+    if MOVED_BROADCAST_KEY in database.applied_migrations():
+        return "done"
+    if _broadcast_task is not None and not _broadcast_task.done():
+        return "running"
+    _broadcast_task = asyncio.create_task(_broadcast_moved(bot, admin_id))
+    return "started"
+
+
+async def _broadcast_moved(bot: Bot, admin_id: int) -> None:
+    """Всем пользователям — «переехал» с ReplyKeyboardRemove (убирает старую reply-клавиатуру)."""
+    async with async_session() as session:
+        users = (await session.execute(select(User.tg_id, User.lang).order_by(User.tg_id))).all()
+    sent = failed = 0
+    for tg_id, lang in users:
+        ok = await _deliver(
+            bot, tg_id, "broadcast_moved", "рассылка о переезде",
+            text=t("moved.text", lang) + "\n\n" + t("moved.menu_hint", lang),
+            reply_markup=ReplyKeyboardRemove(),
+        )
+        sent, failed = sent + ok, failed + (not ok)
+        await asyncio.sleep(_BROADCAST_PAUSE)
+    # shortcut: метка пишется в конце — рестарт посреди рассылки повторит её всем, кто уже получил.
+    database.mark_migration(MOVED_BROADCAST_KEY)
+    logger.info(f"Рассылка о переезде: отправлено {sent}, ошибок {failed}")
+    try:
+        await bot.send_message(admin_id, f"Рассылка о переезде: отправлено {sent}, ошибок {failed}")
+    except Exception as e:
+        logger.warning(f"Отчёт о рассылке не доставлен админу {admin_id}: {e}")
 
 
 # ============ Отправка стиха дня ============
