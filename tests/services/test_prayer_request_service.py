@@ -155,3 +155,13 @@ async def test_maintenance_purges_at_report_time(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(scheduler, "REPORT_TIME", scheduler.datetime.now().strftime("%H:%M"))
     await scheduler._maintenance(None)  # type: ignore[arg-type]
     assert called == ["purge"]
+
+
+async def test_db_errors_hide_parameters() -> None:
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+
+    async with async_session() as s:
+        with pytest.raises(DBAPIError) as e:
+            await s.execute(text("INSERT INTO no_such_table VALUES (:t)"), {"t": "SECRET-BODY"})
+    assert "SECRET" not in str(e.value)

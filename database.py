@@ -18,7 +18,8 @@ class Base(DeclarativeBase):
 
 
 # Движок подключения к БД
-engine = create_async_engine(DATABASE_URL, echo=False)
+# hide_parameters: тексты просьб и прочие данные юзеров не попадают в трейсбеки логов.
+engine = create_async_engine(DATABASE_URL, echo=False, hide_parameters=True)
 
 
 # WAL: читатели не блокируют писателя и наоборот — критично, т.к. flush
