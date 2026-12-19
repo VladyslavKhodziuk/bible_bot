@@ -9,6 +9,8 @@ from api.schemas import (
     NotificationIn,
     PlanDayOut,
     PlanDetailOut,
+    PlanHistoryItemOut,
+    PlanHistoryOut,
     PlanOut,
     PlansOut,
     ProgressOut,
@@ -18,7 +20,7 @@ from models import PlanProgress, User
 from services.bible_service import BibleService
 from services.counter_display import counter_kind
 from services.counter_service import CounterService
-from services.errors import NotFound
+from services.errors import Conflict, NotFound
 from services.plan_service import MAX_ACTIVE_PLANS, PlanService
 from services.timezones import local_today
 
@@ -97,6 +99,30 @@ async def list_plans(user: Annotated[User, Depends(current_user)]) -> PlansOut:
     )
 
 
+@router.get("/history")
+async def plan_history(user: Annotated[User, Depends(current_user)]) -> PlanHistoryOut:
+    items = []
+    for p in await PlanService.get_history(user.tg_id):
+        if p.status == "active":
+            continue
+        data = PlanService.calculate_progress(p)
+        items.append(
+            PlanHistoryItemOut(
+                id=p.id,
+                plan_id=p.plan_id,
+                name=PlanService.get_plan_name(p.plan_id, user.lang),
+                emoji=(PlanService.get_plan(p.plan_id) or {}).get("emoji", "📖"),
+                status=p.status,  # type: ignore[arg-type]
+                completed_count=data["completed_count"],
+                total_days=data["total_days"],
+                percent=data["percent"],
+                started_at=p.started_at,
+                completed_at=p.completed_at,
+            )
+        )
+    return PlanHistoryOut(items=items)
+
+
 @router.get("/progress/{progress_id}")
 async def get_progress(
     progress_id: int, user: Annotated[User, Depends(current_user)]
@@ -131,6 +157,14 @@ async def abandon(progress_id: int, user: Annotated[User, Depends(current_user)]
     if not await PlanService.abandon(user.tg_id, progress_id=progress_id):
         raise NotFound
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/progress/{progress_id}/resume", dependencies=[Depends(throttle)])
+async def resume(progress_id: int, user: Annotated[User, Depends(current_user)]) -> ProgressOut:
+    await _owned(user, progress_id)
+    if not await PlanService.resume(user.tg_id, progress_id):
+        raise Conflict  # не отложен / лимит активных / такой план уже идёт
+    return _progress_out(await _owned(user, progress_id), user)
 
 
 @router.patch("/progress/{progress_id}/notification")

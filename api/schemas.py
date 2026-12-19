@@ -285,6 +285,23 @@ class ProgressOut(BaseModel):
     notification_time: str
 
 
+class PlanHistoryItemOut(BaseModel):
+    id: int
+    plan_id: str
+    name: str
+    emoji: str
+    status: Literal["completed", "abandoned"]
+    completed_count: int
+    total_days: int
+    percent: int
+    started_at: datetime  # UTC без зоны
+    completed_at: datetime | None
+
+
+class PlanHistoryOut(BaseModel):
+    items: list[PlanHistoryItemOut]
+
+
 class PlansOut(BaseModel):
     active: list[ProgressOut]
     catalog: list[PlanOut]

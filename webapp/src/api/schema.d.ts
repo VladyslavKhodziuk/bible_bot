@@ -332,6 +332,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plans/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan History */
+        get: operations["plan_history_api_plans_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plans/progress/{progress_id}": {
         parameters: {
             query?: never;
@@ -398,6 +415,23 @@ export interface paths {
         head?: never;
         /** Set Notification */
         patch: operations["set_notification_api_plans_progress__progress_id__notification_patch"];
+        trace?: never;
+    };
+    "/api/plans/progress/{progress_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume */
+        post: operations["resume_api_plans_progress__progress_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/plans/{plan_id}": {
@@ -907,6 +941,40 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** PlanHistoryItemOut */
+        PlanHistoryItemOut: {
+            /** Completed At */
+            completed_at: string | null;
+            /** Completed Count */
+            completed_count: number;
+            /** Emoji */
+            emoji: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Percent */
+            percent: number;
+            /** Plan Id */
+            plan_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "abandoned";
+            /** Total Days */
+            total_days: number;
+        };
+        /** PlanHistoryOut */
+        PlanHistoryOut: {
+            /** Items */
+            items: components["schemas"]["PlanHistoryItemOut"][];
         };
         /** PlanOut */
         PlanOut: {
@@ -1987,6 +2055,37 @@ export interface operations {
             };
         };
     };
+    plan_history_api_plans_history_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_progress_api_plans_progress__progress_id__get: {
         parameters: {
             query?: never;
@@ -2100,6 +2199,39 @@ export interface operations {
                 "application/json": components["schemas"]["NotificationIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_plans_progress__progress_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                progress_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -207,3 +207,53 @@ async def test_home_continue_prefers_last_touched_plan(client: httpx.AsyncClient
     await client.post(f"/api/plans/progress/{first_id}/complete-day", headers=H)
     r = (await client.get("/api/home", headers=H)).json()["resume"]
     assert r["kind"] == "plan" and r["plan_id"] == PLAN and b != first_id
+
+
+async def _abandon_new(client: httpx.AsyncClient, plan: str, h: dict[str, str] = H) -> int:
+    pid = (await _start(client, plan, h)).json()["id"]
+    await client.post(f"/api/plans/progress/{pid}/abandon", headers=h)
+    return pid
+
+
+async def test_history_lists_only_own_non_active_newest_first(client: httpx.AsyncClient) -> None:
+    await _user(client)
+    await _user(client, H2)
+    first = await _abandon_new(client, PLAN)
+    await _abandon_new(client, PLAN, H2)
+    r = await client.get("/api/plans/history", headers=H)
+    assert r.status_code == 200
+    items = r.json()["items"]
+    assert [i["status"] for i in items] == ["abandoned"] * len(items)
+    assert first in [i["id"] for i in items]
+    item = next(i for i in items if i["id"] == first)
+    total = (PlanService.get_plan(PLAN) or {})["duration_days"]
+    assert item["plan_id"] == PLAN and item["total_days"] == total
+    assert item["completed_count"] == 0 and item["percent"] == 0
+    assert len(items) == 1  # план второго пользователя не виден
+
+
+async def test_history_excludes_active(client: httpx.AsyncClient) -> None:
+    await _user(client)
+    await _start(client)
+    assert (await client.get("/api/plans/history", headers=H)).json() == {"items": []}
+
+
+async def test_resume_abandoned_plan(client: httpx.AsyncClient) -> None:
+    await _user(client)
+    pid = await _abandon_new(client, PLAN)
+    r = await client.post(f"/api/plans/progress/{pid}/resume", headers=H)
+    assert r.status_code == 200 and r.json()["status"] == "active"
+    assert (await client.get("/api/plans/history", headers=H)).json() == {"items": []}
+
+
+async def test_resume_rejects_foreign_active_and_duplicate(client: httpx.AsyncClient) -> None:
+    await _user(client)
+    await _user(client, H2)
+    pid = await _abandon_new(client, PLAN)
+    other = await _abandon_new(client, PLAN, H2)
+    assert (await client.post(f"/api/plans/progress/{other}/resume", headers=H)).status_code == 404
+    await _start(client)  # тот же план снова идёт → возобновить отложенный нельзя
+    assert (await client.post(f"/api/plans/progress/{pid}/resume", headers=H)).status_code == 409
+    active_id = (await client.get("/api/plans", headers=H)).json()["active"][0]["id"]
+    r = await client.post(f"/api/plans/progress/{active_id}/resume", headers=H)
+    assert r.status_code == 409
