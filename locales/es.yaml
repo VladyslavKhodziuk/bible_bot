@@ -260,6 +260,7 @@ app:
     plans: "Planes"
     prayers: "Oraciones"
     profile: "Perfil"
+    pastor: "Pastor"
   greeting:
     morning: "Buenos días"
     day: "Buenas tardes"
@@ -392,6 +393,25 @@ app:
     empty_answered: "Aún no hay oraciones respondidas."
     empty_search: "No se encontró nada."
     deleted: "Eliminada"
+  ai:
+    title: "Pastor IA"
+    intro: "Cuéntame lo que llevas en el corazón. Te escucharé y buscaré una palabra de la Escritura."
+    consent:
+      title: "Antes de empezar"
+      body: "Soy una IA, no un pastor, sacerdote, médico ni psicólogo. Busco una palabra de la Escritura para tu situación. En asuntos graves — salud, crisis, violencia — acude a un especialista o a una línea de ayuda. Puedes hacer {limit} preguntas al día. Las preguntas las procesa Google Gemini: no escribas nombres, direcciones ni otros datos personales."
+      agree: "Entiendo, continuar"
+    placeholder: "Escribe tu pregunta"
+    send: "Enviar"
+    thinking: "El Pastor está pensando…"
+    remaining: "Preguntas restantes hoy: {remaining} de {limit}"
+    limit_reached: "Hoy ya no quedan preguntas. Mañana podrás hacer {limit} más."
+    too_short: "La pregunta es demasiado corta: mínimo {min} caracteres."
+    too_long: "La pregunta es demasiado larga: máximo {max} caracteres."
+    unavailable: "Ahora no puedo responder. Inténtalo en unos minutos: esta pregunta no se ha gastado. Si es urgente, usa el contacto de abajo."
+    busy: "Tu pregunta anterior aún se está procesando. Espera la respuesta."
+    crisis:
+      title: "No estás solo"
+      contacts: "Si todo se vuelve insoportable, llama al 717 003 717 (Teléfono de la Esperanza). Habla con alguien cercano o con un pastor."
   profile:
     title: "Perfil"
     stats_chapters: "Capítulos leídos"
@@ -1038,6 +1058,7 @@ ai_pastor:
     • Soy tu compañero espiritual, buscando una Palabra para tu situación.
     • Para temas serios (salud, crisis, violencia) — acude a un especialista o a una línea de ayuda.
     • Límite — <b>3 consultas al día</b>.
+    • Las preguntas las procesa Google Gemini: no escribas nombres, direcciones ni otros datos personales.
 
     Al pulsar «Acepto» confirmas que lo entiendes.
   consent_agree: "✅ Acepto, continuar"

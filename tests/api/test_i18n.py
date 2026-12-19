@@ -10,6 +10,7 @@ _APP_KEYS = {
     "app.tabs.plans",
     "app.tabs.prayers",
     "app.tabs.profile",
+    "app.tabs.pastor",
     "app.greeting.morning",
     "app.greeting.day",
     "app.greeting.evening",
@@ -27,7 +28,7 @@ def _app_only(lang: str) -> set[str]:
         for k in export_app_strings(lang)
         if k.startswith("app.")
         and not k.startswith(
-            ("app.bible.", "app.home.", "app.plans.", "app.prayers.", "app.profile.")
+            ("app.bible.", "app.home.", "app.plans.", "app.prayers.", "app.profile.", "app.ai.")
         )
     }
 
@@ -202,3 +203,46 @@ def test_profile_placeholders_match_across_locales() -> None:
 
     base = ph("ru")
     assert all(ph(lang) == base for lang in ("en", "es", "uk"))
+
+
+_AI_KEYS = {
+    "title", "intro", "consent.title", "consent.body", "consent.agree", "placeholder", "send",
+    "thinking", "remaining", "limit_reached", "too_short", "too_long", "unavailable", "busy",
+    "crisis.title", "crisis.contacts",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_ai_keys_present(lang: str) -> None:
+    data = export_app_strings(lang)
+    got = {k[len("app.ai.") :] for k in data if k.startswith("app.ai.")}
+    assert got == _AI_KEYS
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_ai_texts_have_no_html(lang: str) -> None:
+    for k, v in export_app_strings(lang).items():
+        if k.startswith("app.ai."):
+            assert "<" not in v, k
+
+
+def test_ai_placeholders_match_across_locales() -> None:
+    import re
+
+    def ph(lang: str) -> dict[str, set[str]]:
+        return {
+            k: set(re.findall(r"{(\w+)}", v))
+            for k, v in export_app_strings(lang).items()
+            if k.startswith("app.ai.")
+        }
+
+    base = ph("ru")
+    assert base["app.ai.remaining"] == {"remaining", "limit"}
+    assert all(ph(lang) == base for lang in ("en", "es", "uk"))
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_ai_crisis_contacts_per_language(lang: str) -> None:
+    contacts = export_app_strings(lang)["app.ai.crisis.contacts"]
+    expected = {"ru": "8-800-2000-122", "uk": "7333", "es": "717 003 717", "en": "befrienders.org"}
+    assert expected[lang] in contacts

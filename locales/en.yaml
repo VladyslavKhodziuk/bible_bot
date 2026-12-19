@@ -258,6 +258,7 @@ app:
     plans: "Plans"
     prayers: "Prayers"
     profile: "Profile"
+    pastor: "Pastor"
   greeting:
     morning: "Good morning"
     day: "Good afternoon"
@@ -390,6 +391,25 @@ app:
     empty_answered: "No answered prayers yet."
     empty_search: "Nothing found."
     deleted: "Deleted"
+  ai:
+    title: "AI Pastor"
+    intro: "Tell me what's on your heart. I'll listen and look for a word from Scripture."
+    consent:
+      title: "Before we begin"
+      body: "I'm an AI, not a pastor, priest, doctor or psychologist. I look for a word from Scripture for your situation. For serious matters — health, crisis, abuse — please reach out to a specialist or a helpline. You can ask {limit} questions a day. Questions are processed by Google Gemini: don't include names, addresses or other personal details."
+      agree: "I understand, continue"
+    placeholder: "Write your question"
+    send: "Send"
+    thinking: "The Pastor is thinking…"
+    remaining: "Questions left today: {remaining} of {limit}"
+    limit_reached: "No questions left for today. Tomorrow you can ask {limit} more."
+    too_short: "Your question is too short: at least {min} characters."
+    too_long: "Your question is too long: at most {max} characters."
+    unavailable: "I can't answer right now. Please try again in a few minutes — this question wasn't used up. If it's urgent, use the contact below."
+    busy: "Your previous question is still being processed. Please wait for the answer."
+    crisis:
+      title: "You are not alone"
+      contacts: "If things feel unbearable, find a helpline in your country at befrienders.org. Talk to someone close to you or to a pastor."
   profile:
     title: "Profile"
     stats_chapters: "Chapters read"
@@ -1036,6 +1056,7 @@ ai_pastor:
     • I am your spiritual companion, looking for a Word that fits your situation.
     • For serious matters (health, crisis, abuse) — reach out to a specialist or a helpline.
     • Limit — <b>3 requests per day</b>.
+    • Questions are processed by Google Gemini: don't include names, addresses or other personal details.
 
     By tapping "I agree" you confirm you understand this.
   consent_agree: "✅ I agree, continue"
