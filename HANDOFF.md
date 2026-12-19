@@ -203,7 +203,7 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 - Prettier в проекте не обязателен (старый код ему не соответствует); обязательны eslint и tsc.
 - Модель переключать через `set_session_model` (`session_id: "self"`); в auto mode первый вызов может вернуться с просьбой повторить с полем `session` — повторить ровно с ним.
 
-## Этап 5 «Профиль» (не начат; плана нет)
+## Этап 5 «Профиль» (в работе; план `docs/superpowers/plans/2026-12-19-mini-app-stage-5-profile.md`, согласован владельцем)
 
 **Модель:** план — Sonnet; разработка — Sonnet; **на Opus переключаться** для задач с часовым поясом, языком и уведомлениями (влияют на время рассылок всем), для Stars-платежей (`Donation`, `PreCheckoutQuery`) и для финального ревью. Скиллы: `ponytail:ponytail`, TDD; бэкенд — `python-best-practices`, `code:api-design`, `ai:telegram-bots` (Stars, `createInvoiceLink`), `devops:security-basics`; фронтенд — `telegram-mini-app-skill` (`openInvoice`, MainButton, BackButton, haptics), `web:react-next`.
 
@@ -237,6 +237,12 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 2. Донаты в приложении: Stars + внешние ссылки сразу, или Stars позже (нужна проверка в тестовом окружении Telegram)?
 3. История планов: только список завершённых/оставленных + «Пройти снова», или ещё статистика по плану?
 4. Отзыв/баг/идея — нужны ли вложения (скриншот) или только текст, как в боте?
+
+**Где остановились (2026-12-19, остановка по лимиту Claude Code 89 %):** сделаны задачи 1–4 плана (бэкенд целиком), коммиты 3371319 (язык/пояс/уведомления: `PATCH /me/settings` с `lang`/`timezone`, `PATCH /me/notifications`, `GET /me/timezones`, поля уведомлений в `MeOut`, тест планировщика), 3ee7c97 (`GET /donate/options`, `POST /donate/stars-invoice`; `create_app(bot=…)` кладёт бота в `app.state.bot`, `api/bot.py::require_bot` → 503 без бота), 91acfdd (`POST /feedback`; `notify_admins` и `MIN_TEXT_LENGTH` вынесены в `services/feedback_service.py`; убран текст отзыва из лога), fac824c (`GET /plans/history`, `POST /plans/progress/{id}/resume`). Тесты затронутого проходят (`tests/api` — 262 passed, ruff и mypy зелёные, `openapi.json` и `schema.d.ts` перегенерированы). Полный прогон не делали; ничего не запушено.
+
+Отклонения от плана: минимальная длина отзыва 5 символов (как в боте), а не 10; категории аналитики — `api:donate`, `api:feedback` (по первому сегменту пути), а не общая `api:profile`; ревью Opus для задач 1–2 не проводилось (сессия шла на Sonnet) — сделать в задаче 8 (особенно: `set_language` перезаписывает перевод; пояс/время и планировщик; `app.state.bot`; Stars-сумма; `Donation` пишет только бот).
+
+**Следующий шаг:** задача 5 (тексты `app.profile.*` в 4 локалях + ключи в `tests/api/test_i18n.py`; ключи `donate.*`, `faq.*`, `feedback.*` проверить в экспорте `/api/i18n` — `services/i18n.py`), затем задача 6 (экраны `webapp/src/screens/profile/*`), 7 (e2e, `scripts/e2e_server.py` с заглушкой `bot`, полный прогон, обновить CLAUDE.md п. 9), 8 (ревью Opus). Перед каждым ходом — `get_usage`.
 
 ### Промпт для нового чата (этап 5)
 
