@@ -26,7 +26,9 @@ def _app_only(lang: str) -> set[str]:
         k
         for k in export_app_strings(lang)
         if k.startswith("app.")
-        and not k.startswith(("app.bible.", "app.home.", "app.plans.", "app.prayers."))
+        and not k.startswith(
+            ("app.bible.", "app.home.", "app.plans.", "app.prayers.", "app.profile.")
+        )
     }
 
 
@@ -162,3 +164,41 @@ def test_prayer_counter_texts_exported(lang: str) -> None:
         "milestones.1000",
     ):
         assert f"pray.counter.{key}" in data
+
+
+_PROFILE_KEYS = {
+    "title", "stats_chapters", "stats_chapters_hint", "stats_reading_days",
+    "stats_prayer_days", "stats_plans", "stats_plans_empty", "bookmarks", "settings_title",
+    "language", "language_hint", "translation", "timezone", "tz_offer_title",
+    "tz_offer_text", "tz_offer_yes", "tz_offer_no", "saved", "notif_title", "notif_verse",
+    "notif_prayer", "notif_time", "notif_plans_hint", "help_title", "faq", "ask_author",
+    "feedback_idea", "feedback_bug", "feedback_review", "feedback_placeholder",
+    "feedback_send", "feedback_sent", "feedback_too_short", "feedback_failed",
+    "donate_title", "donate_text", "donate_custom", "donate_range", "donate_pay",
+    "donate_thanks", "donate_cancelled", "donate_failed", "donate_other",
+    "donate_copy_bizum", "donate_copied", "method_monobank", "method_bizum",
+    "method_revolut", "method_paypal", "method_crypto", "history_title", "history_empty",
+    "history_completed", "history_abandoned", "history_progress", "history_started",
+    "history_finished", "history_again", "history_resume", "history_started_toast",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_profile_keys_present(lang: str) -> None:
+    data = export_app_strings(lang)
+    got = {k[len("app.profile.") :] for k in data if k.startswith("app.profile.")}
+    assert got == _PROFILE_KEYS
+
+
+def test_profile_placeholders_match_across_locales() -> None:
+    import re
+
+    def ph(lang: str) -> dict[str, set[str]]:
+        return {
+            k: set(re.findall(r"{(\w+)}", v))
+            for k, v in export_app_strings(lang).items()
+            if k.startswith("app.profile.")
+        }
+
+    base = ph("ru")
+    assert all(ph(lang) == base for lang in ("en", "es", "uk"))
