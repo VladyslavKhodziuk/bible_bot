@@ -80,7 +80,7 @@ pnpm exec playwright install --only-shell chromium   # once, downloads the brows
 pnpm build && pnpm e2e                               # light + dark projects, 375x812
 ```
 
-Playwright starts `scripts/e2e_server.py` itself (SPA from `webapp/dist` + API on `127.0.0.1:8090`, temporary DB, test token, no Telegram/scheduler) using `venv/bin/python`. The Telegram mock lives in `webapp/e2e/fixtures.ts`.
+Playwright starts `scripts/e2e_server.py` itself (SPA from `webapp/dist` + API on `127.0.0.1:8090`, temporary DB, test token, no Telegram/scheduler; a stub bot answers `create_invoice_link`/`send_message`) using `venv/bin/python`. The Telegram mock lives in `webapp/e2e/fixtures.ts`.
 
 Env vars (loaded by `config.py` via `python-dotenv`):
 - `BOT_TOKEN` — Telegram bot token (**required**, raises on missing).

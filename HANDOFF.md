@@ -165,7 +165,7 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 
 ## Следующий конкретный шаг
 
-Начать **новую сессию** и продолжить этап 5 «Профиль» с **задачи 5** (переводы) — промпт в подразделе «Промпт для нового чата (продолжение этапа 5)». План согласован владельцем, вопросы закрыты, заново их не задавать.
+Этап 5 «Профиль» готов (см. «Итог этапа 5»). Дальше: проверка владельцем руками (телефон в настоящем Telegram, реальная оплата Stars), пуш ветки в PR #21 — только по «да» владельца; затем план этапа 6.
 
 ## Этап 4 «Молитвы» (готов 2026-12-19, 10 коммитов a5f465d…607299f)
 
@@ -203,7 +203,7 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 - Prettier в проекте не обязателен (старый код ему не соответствует); обязательны eslint и tsc.
 - Модель переключать через `set_session_model` (`session_id: "self"`); в auto mode первый вызов может вернуться с просьбой повторить с полем `session` — повторить ровно с ним.
 
-## Этап 5 «Профиль» (в работе; план `docs/superpowers/plans/2026-12-19-mini-app-stage-5-profile.md`, согласован владельцем)
+## Этап 5 «Профиль» (готов 2026-12-19; план `docs/superpowers/plans/2026-12-19-mini-app-stage-5-profile.md`, согласован владельцем)
 
 **Модель:** план — Sonnet; разработка — Sonnet; **на Opus переключаться** для задач с часовым поясом, языком и уведомлениями (влияют на время рассылок всем), для Stars-платежей (`Donation`, `PreCheckoutQuery`) и для финального ревью. Скиллы: `ponytail:ponytail`, TDD; бэкенд — `python-best-practices`, `code:api-design`, `ai:telegram-bots` (Stars, `createInvoiceLink`), `devops:security-basics`; фронтенд — `telegram-mini-app-skill` (`openInvoice`, MainButton, BackButton, haptics), `web:react-next`.
 
@@ -298,3 +298,12 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 > **Подсказки по коду** (не перечитывай всё): API профиля — `api/routers/{me,donate,feedback,plans}.py`, схемы `api/schemas.py`, бот для Telegram — `api/bot.py::require_bot` (`app.state.bot`); образец экранов и тестов — `webapp/src/screens/prayers/*`, `webapp/src/screens/Prayers.test.tsx`, `webapp/e2e/prayers.spec.ts`; `TranslationPicker` в `screens/bible/`; `useMainButton`/`confirmAction` в `screens/plans/lib.ts`; `useBackButton` в `screens/bible/lib/`. В vitest сначала дождись переведённой надписи (`findByRole`), в e2e нативные кнопки Telegram — через `TelegramGameProxy.receiveEvent` (см. «Уроки этапа 4»). Карта кода — `graphify` (CLAUDE.local.md).
 >
 > **Первый шаг:** проверь лимит, скажи процент, перескажи состояние, затем начни задачу 5. Закончив каждую задачу, коммить и кратко отчитывайся; в конце этапа — итог, что не проверено (телефон в настоящем Telegram, реальная оплата Stars, CI на GitHub), и вопрос про пуш.
+
+### Итог этапа 5 (2026-12-19)
+
+- Коммиты задач 5–8: `feat(i18n): тексты профиля` (60 ключей `app.profile.*` в 4 локалях, тест ключей и плейсхолдеров), `feat(webapp): профиль — …` (экраны `webapp/src/screens/profile/*`, `webapp/src/api/profile.ts`, маршрут `/profile/*`, `fromUtc` вынесен в `webapp/src/lib/time.ts`), `test(e2e): профиль, заглушка бота в e2e-сервере` (`webapp/e2e/profile.spec.ts`; `scripts/e2e_server.py` передаёт `_StubBot` в `create_app(bot=…)`), `fix(webapp): …` (по ревью).
+- Экспорт `/api/i18n` не расширяли: `donate.*`/`feedback.*` в нём нет, у профиля свои короткие тексты `app.profile.*`; FAQ берётся из `faq.q.*`/`faq.a.*` (HTML-теги срезаются на клиенте).
+- Полный прогон: pytest 398 passed, покрытие 96,97 %; ruff, mypy, eslint, tsc зелёные; vitest 135; `pnpm build`; Playwright 13 passed, 1 skipped (как раньше). Схемы API не менялись — `openapi.json` совпадает с экспортом.
+- Ревью Opus (задача 8): `set_language` перезаписывает перевод (как в боте; если в одном PATCH пришли и `lang`, и `translation` — побеждает `translation`); пояс проверяется `timezones.is_valid`, время — `^([01]\d|2[0-3]):[0-5]\d$`; планировщик берёт новые пояс/время на следующем тике (тест есть); пояс в Mini App молча не меняется — только кнопкой в предложении, флаг `profile.tzAsked.<зона>` в `localStorage`. Stars: сумма ограничена `DONATE_STARS_MIN..MAX` в схеме; `Donation` пишет только `successful_payment` бота, по `from_user.id` и `total_amount` (не по payload); `PreCheckoutQuery` всегда `ok=True`. Отзывы: 422 без эха тела (общий обработчик), текст не логируется (в логе только класс/описание ошибки Telegram). Исправлено по ревью: ошибка 409 в истории планов различает лимит и «план уже идёт»; копирование номера Bizum без необработанной ошибки.
+- Известно и оставлено как в боте: нет отметки «сегодня уже отправлено» — если пользователь сдвинет время пуша на более позднее после получения, в этот день придёт второй стих/молитва; сдвиг на уже прошедшее время — в этот день пуша не будет. На десктопе `<input type="time">` шлёт PATCH на каждое промежуточное значение при вводе с клавиатуры (на телефоне — один раз из нативного выбора).
+- Не проверено: телефон в настоящем Telegram (аватар `photo_url`, `openInvoice`, `openLink`, буфер обмена), реальная оплата Stars, CI на GitHub. Ничего не запушено.
