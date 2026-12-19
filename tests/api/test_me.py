@@ -51,6 +51,10 @@ async def test_me_returns_existing_user_settings(client: httpx.AsyncClient) -> N
         "reading_days": 5,
         "prayer_days": 2,
         "chapters_read": 0,
+        "notifications_enabled": True,
+        "notification_time": "09:00",
+        "prayer_notifications_enabled": True,
+        "prayer_notification_time": "10:00",
     }
 
 

@@ -10,6 +10,7 @@ from pydantic import (
     model_validator,
 )
 
+from services import timezones
 from services.bible_service import TRANSLATIONS
 from services.counter_display import CounterKind
 
@@ -28,6 +29,10 @@ class MeOut(BaseModel):
     reading_days: int
     prayer_days: int
     chapters_read: int
+    notifications_enabled: bool
+    notification_time: str
+    prayer_notifications_enabled: bool
+    prayer_notification_time: str
 
 
 def _known_translation(v: str) -> str:
@@ -40,8 +45,32 @@ KnownTranslation = Annotated[str, AfterValidator(_known_translation)]
 Note = Annotated[str | None, Field(max_length=500)]
 
 
+def _valid_timezone(v: str) -> str:
+    if not timezones.is_valid(v):
+        raise ValueError("unknown timezone")
+    return v
+
+
 class SettingsIn(BaseModel):
-    translation: KnownTranslation
+    translation: KnownTranslation | None = None
+    lang: Literal["ru", "en", "es", "uk"] | None = None
+    timezone: Annotated[str, AfterValidator(_valid_timezone)] | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> "SettingsIn":
+        if self.translation is None and self.lang is None and self.timezone is None:
+            raise ValueError("at least one field is required")
+        return self
+
+
+class TimezoneOut(BaseModel):
+    name: str
+    label: str
+
+
+class TimezonesOut(BaseModel):
+    current: str
+    items: list[TimezoneOut]
 
 
 class TranslationOut(BaseModel):
@@ -280,6 +309,17 @@ class NotificationIn(BaseModel):
     def _not_empty(self) -> "NotificationIn":
         if self.enabled is None and self.time is None:
             raise ValueError("enabled or time is required")
+        return self
+
+
+class NotificationsIn(BaseModel):
+    verse: NotificationIn | None = None
+    prayer: NotificationIn | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> "NotificationsIn":
+        if self.verse is None and self.prayer is None:
+            raise ValueError("verse or prayer is required")
         return self
 
 

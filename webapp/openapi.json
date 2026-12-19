@@ -605,9 +605,25 @@
             "title": "Lang",
             "type": "string"
           },
+          "notification_time": {
+            "title": "Notification Time",
+            "type": "string"
+          },
+          "notifications_enabled": {
+            "title": "Notifications Enabled",
+            "type": "boolean"
+          },
           "prayer_days": {
             "title": "Prayer Days",
             "type": "integer"
+          },
+          "prayer_notification_time": {
+            "title": "Prayer Notification Time",
+            "type": "string"
+          },
+          "prayer_notifications_enabled": {
+            "title": "Prayer Notifications Enabled",
+            "type": "boolean"
           },
           "reading_days": {
             "title": "Reading Days",
@@ -634,7 +650,11 @@
           "timezone",
           "reading_days",
           "prayer_days",
-          "chapters_read"
+          "chapters_read",
+          "notifications_enabled",
+          "notification_time",
+          "prayer_notifications_enabled",
+          "prayer_notification_time"
         ],
         "title": "MeOut",
         "type": "object"
@@ -666,6 +686,32 @@
           }
         },
         "title": "NotificationIn",
+        "type": "object"
+      },
+      "NotificationsIn": {
+        "properties": {
+          "prayer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "NotificationsIn",
         "type": "object"
       },
       "PlanDayOut": {
@@ -1595,15 +1641,86 @@
       },
       "SettingsIn": {
         "properties": {
+          "lang": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ru",
+                  "en",
+                  "es",
+                  "uk"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
           "translation": {
-            "title": "Translation",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translation"
+          }
+        },
+        "title": "SettingsIn",
+        "type": "object"
+      },
+      "TimezoneOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
             "type": "string"
           }
         },
         "required": [
-          "translation"
+          "name",
+          "label"
         ],
-        "title": "SettingsIn",
+        "title": "TimezoneOut",
+        "type": "object"
+      },
+      "TimezonesOut": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimezoneOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "items"
+        ],
+        "title": "TimezonesOut",
         "type": "object"
       },
       "TopicDetailOut": {
@@ -2517,6 +2634,62 @@
         "summary": "Counter Explained"
       }
     },
+    "/api/me/notifications": {
+      "patch": {
+        "operationId": "patch_notifications_api_me_notifications_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Notifications"
+      }
+    },
     "/api/me/settings": {
       "patch": {
         "operationId": "patch_settings_api_me_settings_patch",
@@ -2571,6 +2744,52 @@
           }
         },
         "summary": "Patch Settings"
+      }
+    },
+    "/api/me/timezones": {
+      "get": {
+        "operationId": "get_timezones_api_me_timezones_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimezonesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Timezones"
       }
     },
     "/api/plans": {

@@ -213,6 +213,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Notifications */
+        patch: operations["patch_notifications_api_me_notifications_patch"];
+        trace?: never;
+    };
     "/api/me/settings": {
         parameters: {
             query?: never;
@@ -228,6 +245,23 @@ export interface paths {
         head?: never;
         /** Patch Settings */
         patch: operations["patch_settings_api_me_settings_patch"];
+        trace?: never;
+    };
+    "/api/me/timezones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Timezones */
+        get: operations["get_timezones_api_me_timezones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/plans": {
@@ -728,8 +762,16 @@ export interface components {
              * @enum {string}
              */
             lang: "ru" | "en" | "es" | "uk";
+            /** Notification Time */
+            notification_time: string;
+            /** Notifications Enabled */
+            notifications_enabled: boolean;
             /** Prayer Days */
             prayer_days: number;
+            /** Prayer Notification Time */
+            prayer_notification_time: string;
+            /** Prayer Notifications Enabled */
+            prayer_notifications_enabled: boolean;
             /** Reading Days */
             reading_days: number;
             /** Tg Id */
@@ -745,6 +787,11 @@ export interface components {
             enabled?: boolean | null;
             /** Time */
             time?: string | null;
+        };
+        /** NotificationsIn */
+        NotificationsIn: {
+            prayer?: components["schemas"]["NotificationIn"] | null;
+            verse?: components["schemas"]["NotificationIn"] | null;
         };
         /** PlanDayOut */
         PlanDayOut: {
@@ -1067,8 +1114,26 @@ export interface components {
         };
         /** SettingsIn */
         SettingsIn: {
+            /** Lang */
+            lang?: ("ru" | "en" | "es" | "uk") | null;
+            /** Timezone */
+            timezone?: string | null;
             /** Translation */
-            translation: string;
+            translation?: string | null;
+        };
+        /** TimezoneOut */
+        TimezoneOut: {
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+        };
+        /** TimezonesOut */
+        TimezonesOut: {
+            /** Current */
+            current: string;
+            /** Items */
+            items: components["schemas"]["TimezoneOut"][];
         };
         /** TopicDetailOut */
         TopicDetailOut: {
@@ -1590,6 +1655,41 @@ export interface operations {
             };
         };
     };
+    patch_notifications_api_me_notifications_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     patch_settings_api_me_settings_patch: {
         parameters: {
             query?: never;
@@ -1612,6 +1712,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_timezones_api_me_timezones_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimezonesOut"];
                 };
             };
             /** @description Validation Error */
