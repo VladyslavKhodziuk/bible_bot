@@ -61,9 +61,9 @@ Env vars (loaded by `config.py` via `python-dotenv`):
 Tests and checks (CI: `.github/workflows/ci.yml`, jobs `python` / `web` / `e2e`):
 
 ```bash
-venv/bin/python -m pytest -q --cov --cov-fail-under=90      # coverage gate: api/* and services/errors.py
-venv/bin/ruff check api services/errors.py tests            # ruff is enforced only on new paths; legacy code is not clean yet
-venv/bin/mypy api services/errors.py                        # strict only for these; list them explicitly
+venv/bin/python -m pytest -q --cov --cov-fail-under=90      # coverage gate: api/*, services/{errors,reading_service,bookmark_service,counter_display}.py
+venv/bin/ruff check api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py tests            # ruff is enforced only on new paths; legacy code is not clean yet
+venv/bin/mypy api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py                        # strict only for these; list them explicitly
 cd webapp && pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm build
 ```
 
@@ -99,7 +99,7 @@ When adding a new feature module under `handlers/`, you must both import it in `
 - **`keyboards/<feature>.py`** — builders returning `InlineKeyboardMarkup` (plus `keyboards/reply.py` for the persistent `ReplyKeyboardMarkup` shown under the input box). Callback-data shapes are defined here implicitly; if you change a prefix, grep both `keyboards/` and `handlers/` **and** update `_CALLBACK_CATEGORY` in `services/analytics_service.py` so the new prefix is categorized.
 - **`middlewares/analytics.py`** — the single outer middleware: throttling, analytics recording, exception → admin-alert conversion, and freetext-strike reset on success.
 - **`locales/{ru,en,es,uk}.yaml`** — translations consumed via `services.i18n.t("dotted.key", lang, **fmt_kwargs)`. Missing keys return the bracketed key (`[menu.read]`) for visible debugging, never an exception.
-- **`models.py`** — all SQLAlchemy models: `User`, `Bookmark`, `PrayerFavorite`, `Feedback`, `FeedbackRelay`, `PlanProgress`, `Donation`, `AIRequest`, `AIConsent`, `ActivityHourly`. `database.py` provides `async_session` (an `async_sessionmaker`) and `Base`.
+- **`models.py`** — all SQLAlchemy models: `User`, `Bookmark`, `ChapterRead`, `ReadingPosition`, `PrayerFavorite`, `Feedback`, `FeedbackRelay`, `PlanProgress`, `Donation`, `AIRequest`, `AIConsent`, `ActivityHourly`. `database.py` provides `async_session` (an `async_sessionmaker`) and `Base`.
 - **`timeutils.py`** — `utcnow()` helper; use it instead of `datetime.utcnow()` for column defaults.
 - **`data/`** — read-only content shipped with the repo:
   - `bibles/<code>.json` — full text per translation (7 files). Loaded into `BibleService._bibles[code]`.
@@ -170,6 +170,14 @@ Scaling out would need: a shared FSM storage (e.g. Redis), throttling/analytics/
 **Per-update user cache (`services/user_service.py`).** `AnalyticsMiddleware` calls `UserService.start_update_cache()` at the start of every update, so handlers may call `UserService.get(tg_id)` freely — only the first call per update hits the DB. Outside an update (scheduler) there is no cache. **Any code that writes to `User` must call `UserService.forget(tg_id)`** (all `UserService.set_*`, `create`, `CounterService.touch`/`mark_explained`, `PrayerCounterService.touch` already do), or a later `get` in the same update returns stale data. When a user row is missing, fall back to `DEFAULT_LANG` and `BibleService.get_translation_for_lang(lang)`, never a hardcoded language.
 
 **User language vs translation.** `User.lang` is the **UI** language (one of 4); `User.translation` is the **Bible** translation code (one of 7, e.g. `ru_synodal`). These are independent — a Ukrainian-UI user may read the KJV. `BibleService.get_translation_for_lang()` picks a sensible default when first creating a user.
+
+### Mini App stage 1: Bible (`api/routers/{bible,topics,bookmarks}.py`, `webapp/src/screens/bible/`)
+
+- **Tables/columns** (additive only): `ChapterRead` (one row per `(user_id, abbrev, chapter)` regardless of translation, `INSERT ... ON CONFLICT DO NOTHING`), `ReadingPosition`, `Bookmark.translation` (migration `2026-12_bookmarks_translation`; `NULL` = old bookmark, no verse remap).
+- **`services/reading_service.py`** (`ReadingService`): marks a chapter as opened, stores the position, counts chapters. `POST /api/bible/read` is the only thing that counts a day (`CounterService.touch`); **`GET` of a chapter has no side effects**.
+- **`counter_display.counter_kind()`** picks the card kind (`onboarding` / `milestone` / `progress` / `None`); `build_counter_extra` (bot) uses it too. `BibleService.convert_ref()` remaps a verse number between translations (Psalms differ), used for bookmarks made in another translation.
+- **Bookmark limit is 200** (`MAX_BOOKMARKS`, also in the bot); note <= 500 chars; a foreign bookmark id is 404. Search: `q` 2-100 chars, at most 200 results (`truncated` flag).
+- **Frontend**: screens in `webapp/src/screens/bible/` (BibleHome, BookGrid, Reader, VerseSheet, SearchScreen, TopicScreen, BookmarksScreen, CounterCard; helpers in `lib/`), data hooks in `webapp/src/api/{bible,bookmarks,topics}.ts`, texts only from `app.bible.*`. `VITE_BOT_URL` (build time) enables the share button.
 
 ### Deploy build (Railway)
 

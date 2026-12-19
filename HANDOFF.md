@@ -84,6 +84,27 @@
 7. Аудит безопасности и качества
 8. Переключение всех пользователей на Mini App, удаление старых меню, регистрация в @BotFather
 
+## Этап 1 «Библия» (ветка `feature/mini-app-stage-1-bible`, не в `main`)
+
+Сделано: задачи 1-17 плана `docs/superpowers/plans/…-stage-1-bible.md`: чтение главы с честным счётом («глава открыта»), смена перевода, поиск, темы, закладки с заметками, карточки счётчика. Полный прогон (2026-12-19, один раз в конце этапа): pytest 250 passed, покрытие 94.39 %; ruff и mypy зелёные; eslint, tsc зелёные; vitest 86 passed; `pnpm build`; Playwright 5 passed + 1 skipped (светлая и тёмная, 375×812). Прогон нашёл и исправил: фронтенд ждал массив в `/books` (API отдаёт `{items}`), тип `useMarkRead`, устаревший тест ключей i18n, формат `reading_service.py`, e2e-сервер не загружал Библию/темы.
+Не проверено: на телефоне в настоящем Telegram, CI на GitHub, время ответа главы Псалма 118 и поиск «не» при 10 параллельных запросах (нагрузку проверяет финальное ревью Opus). Риск: лимит бота 15 запросов за 3 с на пользователя общий с API; быстрое листание глав (глава + предзагрузка + отметка) может его задеть; в e2e лимит поднят (`THROTTLE_MAX_EVENTS=1000` в `scripts/e2e_server.py`). Решение владельца: `VITE_BOT_URL` (сборка) или имя бота из API для кнопки «Поделиться» (без значения кнопка скрыта).
+Следующий шаг: финальное ревью ветки на Opus 5.5, затем этап 2 «Главная» в этой же ветке.
+
+## Локальный запуск для проверки руками
+
+Настоящую `bot.db` не трогать, `main.py` с поддельным токеном не запускать. Из корня репозитория:
+
+```bash
+cd webapp && pnpm build && cd ..                          # собрать SPA в webapp/dist
+E2E_PORT=8080 venv/bin/python scripts/e2e_server.py       # API + SPA на 127.0.0.1:8080, временная БД, без Telegram
+# в другой вкладке (живая правка фронтенда): cd webapp && VITE_BOT_URL=https://t.me/<бот> pnpm dev
+```
+
+- Переменные e2e-сервера: `E2E_BOT_TOKEN` (по умолчанию `123456:E2E-TOKEN`), `E2E_PORT` (8090); `VITE_BOT_URL` читается при сборке/`pnpm dev` (без неё кнопки «Поделиться» нет).
+- Открыть без Telegram можно только с подписанным `initData` и подменой `TelegramWebviewProxy` (как в `webapp/e2e/fixtures.ts`); проще посмотреть экран в Playwright: `cd webapp && pnpm exec playwright test --headed --project=mobile-light`.
+- `pnpm dev` проксирует `/api` на `localhost:8080` (поэтому `E2E_PORT=8080`); для Playwright порт остаётся 8090.
+- Для живого бота: `.env` с настоящими `BOT_TOKEN`, `GEMINI_API_KEY`, `WEBAPP_URL` (https, например туннель) и отдельная копия БД через `BOT_DATA_DIR`.
+
 ## Изменённые файлы (по областям)
 
 - Бэкенд: `api/**`, `services/errors.py`, `services/user_service.py` (гонка), `database.py` (`PersistenceStatus`), `main.py`, `config.py`, `handlers/app_entry.py`, `locales/{ru,en,es,uk}.yaml` (ключи `app.*`).

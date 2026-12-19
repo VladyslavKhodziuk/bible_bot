@@ -43,6 +43,7 @@ dark mode is `data-theme="dark"` on `<html>`, derived from `isThemeParamsDark()`
 | text `#231942` on surface-strong `#EBD3E6` | 11.63 |
 | muted `#665D7A` on bg `#FBF5FA` | 5.73 |
 | muted `#665D7A` on surface `#F6E6F0` | 5.13 |
+| muted `#665D7A` on surface-strong `#EBD3E6` | 4.39 (below AA: do not use muted text on surface-strong) |
 | `#FFFFFF` on accent `#5E548E` | 6.70 |
 | dark text `#F5ECF4` on `#231942` | 14.11 |
 | dark text `#F5ECF4` on surface `#33285A` | 11.42 |
