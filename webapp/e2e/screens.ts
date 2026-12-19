@@ -1,0 +1,20 @@
+/** Every screen of the Mini App, for the a11y / visual / perf checks of stage 7. */
+export const SCREENS: { name: string; path: string }[] = [
+  { name: 'home', path: '/' },
+  { name: 'bible', path: '/bible' },
+  { name: 'bible-book', path: '/bible/book/gn' },
+  { name: 'bible-reader', path: '/bible/read/gn/1' },
+  { name: 'bible-search', path: '/bible/search' },
+  { name: 'bible-bookmarks', path: '/bible/bookmarks' },
+  { name: 'bible-topic', path: '/bible/topic/anxiety' },
+  { name: 'plans', path: '/plans' },
+  { name: 'plan-detail', path: '/plans/nt_30' },
+  { name: 'prayers', path: '/prayers' },
+  { name: 'prayer-topics', path: '/prayers/topics' },
+  { name: 'pastor-consent', path: '/pastor' },
+  { name: 'profile', path: '/profile' },
+  { name: 'profile-faq', path: '/profile/faq' },
+  { name: 'profile-donate', path: '/profile/donate' },
+  { name: 'profile-history', path: '/profile/history' },
+  { name: 'profile-feedback', path: '/profile/feedback/idea' },
+]

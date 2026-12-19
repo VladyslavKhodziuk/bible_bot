@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { TestProviders } from '../test/TestProviders'
 import { TabBar } from './TabBar'
 
-test('TabBar renders 5 tabs from i18n and marks active', async () => {
+test('TabBar renders 6 tabs from i18n and marks active', async () => {
   render(<TabBar />, { wrapper: (p) => <TestProviders {...p} route="/plans" /> })
   await screen.findByRole('link', { name: 'Плани' })
   const links = screen.getAllByRole('link')
@@ -12,6 +12,7 @@ test('TabBar renders 5 tabs from i18n and marks active', async () => {
       'Біблія',
       'Плани',
       'Молитви',
+      'Пастир',
       'Профіль',
     ]),
   )

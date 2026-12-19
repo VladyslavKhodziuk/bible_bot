@@ -2,14 +2,29 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
+from aiogram import Bot
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.auth import Unauthorized
-from api.middleware import ApiObservabilityMiddleware, throttle
-from api.routers import health, i18n, me
+from api.middleware import ApiObservabilityMiddleware
+from api.routers import (
+    ai,
+    bible,
+    bookmarks,
+    donate,
+    feedback,
+    health,
+    home,
+    i18n,
+    me,
+    plans,
+    prayers,
+    topics,
+)
 from api.schemas import ErrorOut
 from api.static import mount_static
 from services.errors import Conflict, Forbidden, LimitExceeded, NotFound, Throttled
@@ -72,8 +87,9 @@ async def _internal(request: Request, exc: Exception) -> JSONResponse:
     return _error(500, "internal")
 
 
-def create_app(*, static_dir: Path | None = None) -> FastAPI:
+def create_app(*, static_dir: Path | None = None, bot: Bot | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.bot = bot  # нужен только для инвойсов Stars; None → 503
     app.add_exception_handler(NotFound, _not_found)
     app.add_exception_handler(Forbidden, _forbidden)
     app.add_exception_handler(LimitExceeded, _limit_exceeded)
@@ -84,9 +100,20 @@ def create_app(*, static_dir: Path | None = None) -> FastAPI:
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _internal)
     app.include_router(health.router, prefix="/api")
-    app.include_router(me.router, prefix="/api", dependencies=[Depends(throttle)])
+    app.include_router(me.router, prefix="/api")
+    app.include_router(bible.router, prefix="/api")
+    app.include_router(topics.router, prefix="/api")
+    app.include_router(bookmarks.router, prefix="/api")
+    app.include_router(home.router, prefix="/api")
+    app.include_router(plans.router, prefix="/api")
+    app.include_router(prayers.router, prefix="/api")
+    app.include_router(donate.router, prefix="/api")
+    app.include_router(feedback.router, prefix="/api")
+    app.include_router(ai.router, prefix="/api")
     app.include_router(i18n.router, prefix="/api")
     app.add_middleware(ApiObservabilityMiddleware)
+    # JS бандл ~410 КБ и JSON глав без сжатия — +1 с на среднем телефоне (аудит этапа 7, PERF-1).
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
     if static_dir is not None and static_dir.is_dir():
         mount_static(app, static_dir)
     return app

@@ -5,8 +5,10 @@ const PORT = 8090
 // В CI venv нет: интерпретатор задаётся через E2E_PYTHON.
 const PYTHON = process.env.E2E_PYTHON ?? '../venv/bin/python'
 
-export default defineConfig<{ themeName: ThemeName }>({
+export default defineConfig<{ themeName: ThemeName; userOffset: number }>({
   testDir: './e2e',
+  // Screenshot baselines depend on local fonts: visual regressions run only locally (`pnpm e2e:visual`).
+  testIgnore: process.env.CI ? ['visual.spec.ts'] : [],
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,

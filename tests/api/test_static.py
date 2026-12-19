@@ -74,11 +74,11 @@ async def test_missing_asset_is_404_not_index(static_client: httpx.AsyncClient) 
     assert INDEX not in r.text
 
 
-async def test_root_file_is_served_no_cache(static_client: httpx.AsyncClient) -> None:
+async def test_root_file_is_served_with_day_cache(static_client: httpx.AsyncClient) -> None:
     r = await static_client.get("/favicon.svg")
     assert r.status_code == 200
     assert r.text == "<svg/>"
-    assert r.headers["cache-control"] == "no-cache"
+    assert r.headers["cache-control"] == "public, max-age=86400"
 
 
 @pytest.mark.parametrize(
@@ -134,3 +134,30 @@ async def test_static_dir_not_a_directory_is_ignored(tmp_path: Path) -> None:
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         r = await c.get("/plans")
     assert r.status_code == 404
+
+
+async def test_responses_are_gzipped(dist: Path, static_client: httpx.AsyncClient) -> None:
+    (dist / "assets" / "big-abc.js").write_text("console.log('bible way');\n" * 400)
+    r = await static_client.get("/assets/big-abc.js", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200
+    assert r.headers["content-encoding"] == "gzip"
+    assert r.text.startswith("console.log")  # httpx распаковывает сам
+
+
+async def test_public_files_are_cached_for_a_day(
+    dist: Path, static_client: httpx.AsyncClient
+) -> None:
+    r = await static_client.get("/favicon.svg")
+    assert r.headers["cache-control"] == "public, max-age=86400"
+    for path in ("/", "/index.html", "/plans"):
+        r = await static_client.get(path)
+        assert r.headers["cache-control"] == "no-cache"
+
+
+async def test_static_responses_carry_hardening_headers(static_client: httpx.AsyncClient) -> None:
+    for path in ("/", "/plans/progress/3", "/assets/app-abc.js", "/favicon.svg"):
+        r = await static_client.get(path)
+        assert r.status_code == 200
+        assert r.headers["x-content-type-options"] == "nosniff"
+        assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+        assert "x-frame-options" not in r.headers  # сломал бы Telegram Web (приложение в iframe)

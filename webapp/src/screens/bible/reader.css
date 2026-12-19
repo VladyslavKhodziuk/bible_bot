@@ -1,0 +1,156 @@
+.muted {
+  color: var(--color-text-muted);
+}
+
+.screen-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.screen-error__btn,
+.reader__select,
+.reader__aa {
+  padding: 0 var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-grid__ch {
+  display: grid;
+  place-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.reader {
+  padding-bottom: calc(var(--tap-min) + var(--space-4));
+}
+
+.reader__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.reader__select {
+  flex: 1;
+  min-width: 0;
+}
+
+.reader__verse {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  line-height: 1.6;
+  content-visibility: auto; /* long chapters (Psalm 119) stay smooth */
+  contain-intrinsic-size: auto 3em;
+}
+
+.reader__num {
+  flex: none;
+  min-width: 2ch;
+  color: var(--color-text-muted);
+  font-size: 0.75em;
+  text-align: right;
+}
+
+.reader__verse--hit {
+  animation: reader-hit 3s ease-out;
+}
+
+@keyframes reader-hit {
+  from {
+    background: var(--color-surface-strong);
+  }
+}
+
+.reader__card,
+.reader__toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  white-space: pre-line;
+}
+
+.reader__card p {
+  flex: 1;
+  margin: 0;
+}
+
+.reader__close {
+  min-width: var(--tap-min);
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* sits right above the floating tab bar */
+.reader__bar {
+  position: fixed;
+  inset: auto 0 calc(var(--tabbar-space) + var(--space-2)) 0;
+  display: flex;
+  max-width: 640px;
+  margin: 0 auto;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.reader__arrow,
+.reader__where {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font: inherit;
+  text-decoration: none;
+}
+
+.reader__arrow {
+  width: 64px;
+}
+
+.reader__arrow:disabled {
+  opacity: 0.4;
+}
+
+.reader__where {
+  flex: 1;
+}
+
+.reader__verse--sel {
+  background: var(--color-surface-strong);
+}
+
+.reader__verse {
+  -webkit-touch-callout: none;
+}
+
+.reader__verse--hit .reader__num,
+.reader__verse--sel .reader__num {
+  color: var(--color-text);
+}

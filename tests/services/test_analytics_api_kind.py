@@ -1,3 +1,5 @@
+import pytest
+
 from services.analytics_service import INBOUND_KINDS, USER_KINDS, AnalyticsService
 
 
@@ -14,3 +16,12 @@ async def test_daily_report_renders_with_api_events() -> None:
     await AnalyticsService.flush()
     text = await AnalyticsService.build_daily_report()
     assert isinstance(text, str) and text
+
+
+@pytest.mark.parametrize("data", ["read:ch:GEN:1", "open_menu", "plan:open:3", "unknown", None])
+def test_old_bot_callbacks_are_counted_as_moved(data):
+    assert AnalyticsService.classify_callback(data) == "moved"
+
+
+def test_noop_callback_is_ignored():
+    assert AnalyticsService.classify_callback("noop") is None

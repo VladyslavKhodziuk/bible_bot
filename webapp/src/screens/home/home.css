@@ -1,0 +1,88 @@
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.home__days {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.home-card {
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.home-card h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.home-card p {
+  margin: 0 0 var(--space-2);
+}
+
+.home-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  text-decoration: none;
+}
+
+.home-btn:disabled {
+  opacity: 0.7;
+}
+
+/* The photo is the same in both themes; text on it is always white over a dark gradient. */
+.home-verse {
+  padding: 0;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  color: #fff;
+}
+
+.home-verse__shade {
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0.05) 0%,
+    rgb(0 0 0 / 0.55) 45%,
+    rgb(0 0 0 / 0.85) 100%
+  );
+}
+
+.home-verse blockquote {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+  line-height: 1.4;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+
+.home-verse__ref {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  color: #fff;
+  opacity: 0.9;
+  margin-bottom: var(--space-3);
+}
+
+.home-verse__row {
+  display: flex;
+  gap: var(--space-2);
+}

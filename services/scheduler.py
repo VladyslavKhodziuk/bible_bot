@@ -10,10 +10,11 @@ from aiogram import Bot
 from aiogram.exceptions import (
     TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter, TelegramServerError,
 )
-from aiogram.utils.keyboard import InlineKeyboardBuilder
+from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardRemove
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select, or_
 
+import database
 from database import async_session
 from models import User, PlanProgress
 from services.bible_service import BibleService
@@ -25,10 +26,12 @@ from services.counter_display import (
 from services.analytics_service import AnalyticsService
 from services.alert_service import AlertService
 from services.ai_pastor_service import AIPastorService
+from services.prayer_request_service import PrayerRequestService
 from services.timezones import local_hhmm, local_today
 from services.i18n import t
 from services.share import prayer_share_link_html
 from services.user_service import UserService
+from services.webapp_link import app_button, app_markup
 from config import (
     REPORT_CHAT_ID, REPORT_TIME, ADMIN_IDS, MONTHLY_REPORT_DAY, CLEANUP_DAY,
     ALERT_MEM_THRESHOLD, ALERT_DISK_THRESHOLD,
@@ -61,11 +64,11 @@ async def _unsubscribe(tg_id: int) -> None:
     """Выключить все пуши юзеру, который заблокировал бота или удалил аккаунт."""
     await UserService.set_notifications(tg_id, enabled=False)
     await UserService.set_prayer_notifications(tg_id, enabled=False)
-    await PlanService.toggle_notification(tg_id, False)
+    await PlanService.disable_all_notifications(tg_id)
 
 
-async def _deliver(bot: Bot, tg_id: int, kind: str, context: str, **kwargs) -> None:
-    """Отправить пуш: один повтор при RetryAfter, отписка при блокировке бота."""
+async def _deliver(bot: Bot, tg_id: int, kind: str, context: str, **kwargs) -> bool:
+    """Отправить пуш: один повтор при RetryAfter, отписка при блокировке бота. True — доставлено."""
     try:
         try:
             await bot.send_message(chat_id=tg_id, parse_mode="HTML", **kwargs)
@@ -73,17 +76,68 @@ async def _deliver(bot: Bot, tg_id: int, kind: str, context: str, **kwargs) -> N
             await asyncio.sleep(e.retry_after)
             await bot.send_message(chat_id=tg_id, parse_mode="HTML", **kwargs)
     except TelegramForbiddenError as e:
-        logger.info(f"{context}: юзер {tg_id} недоступен ({e}), отключаем пуши")
         AnalyticsService.record(tg_id, kind, "error")
+        # shortcut: различаем по тексту ошибки Telegram (кода нет); сменят текст — снова начнём отписывать.
+        if "can't initiate conversation" in str(e):
+            # Открыл Mini App без /start: писать нельзя, но пуши не выключаем навсегда.
+            logger.info(f"{context}: юзер {tg_id} не начинал диалог с ботом, пропускаем")
+            return False
+        logger.info(f"{context}: юзер {tg_id} недоступен ({e}), отключаем пуши")
         await _unsubscribe(tg_id)
-        return
+        return False
     except Exception as e:
         logger.warning(f"{context}: не удалось отправить юзеру {tg_id}: {e}")
         AnalyticsService.record(tg_id, kind, "error")
         await _alert_if_infra(e, context)
-        return
+        return False
     logger.info(f"{context}: отправлено юзеру {tg_id}")
     AnalyticsService.record(tg_id, kind, "notif")
+    return True
+
+
+# ============ Разовая рассылка о переезде в Mini App ============
+
+MOVED_BROADCAST_KEY = "2026-12_moved_broadcast"
+_BROADCAST_PAUSE = 0.05  # ~20 сообщений в секунду — ниже общего лимита Telegram (~30/с)
+# Идущая рассылка (состояние процесса; бот — один процесс, см. CLAUDE.md «Single process only»).
+_broadcast_task: asyncio.Task | None = None
+
+
+def start_moved_broadcast(bot: Bot, admin_id: int) -> str:
+    """Запустить рассылку фоном: "started", "running" (уже идёт) или "done" (уже была)."""
+    global _broadcast_task
+    if MOVED_BROADCAST_KEY in database.applied_migrations():
+        return "done"
+    if _broadcast_task is not None and not _broadcast_task.done():
+        return "running"
+    _broadcast_task = asyncio.create_task(_broadcast_moved(bot, admin_id))
+    return "started"
+
+
+async def _broadcast_moved(bot: Bot, admin_id: int) -> None:
+    """Всем пользователям — «переехал» с ReplyKeyboardRemove (убирает старую reply-клавиатуру)."""
+    async with async_session() as session:
+        users = (await session.execute(select(User.tg_id, User.lang).order_by(User.tg_id))).all()
+    sent = failed = 0
+    for tg_id, lang in users:
+        try:
+            ok = await _deliver(
+                bot, tg_id, "broadcast_moved", "рассылка о переезде",
+                text=t("moved.text", lang) + "\n\n" + t("moved.menu_hint", lang),
+                reply_markup=ReplyKeyboardRemove(),
+            )
+        except Exception as e:  # сбой на одном (например, БД при отписке) не обрывает рассылку
+            logger.warning(f"рассылка о переезде: сбой на юзере {tg_id}: {type(e).__name__}")
+            ok = False
+        sent, failed = sent + ok, failed + (not ok)
+        await asyncio.sleep(_BROADCAST_PAUSE)
+    # shortcut: метка пишется в конце — рестарт посреди рассылки повторит её всем, кто уже получил.
+    database.mark_migration(MOVED_BROADCAST_KEY)
+    logger.info(f"Рассылка о переезде: отправлено {sent}, ошибок {failed}")
+    try:
+        await bot.send_message(admin_id, f"Рассылка о переезде: отправлено {sent}, ошибок {failed}")
+    except Exception as e:
+        logger.warning(f"Отчёт о рассылке не доставлен админу {admin_id}: {e}")
 
 
 # ============ Отправка стиха дня ============
@@ -124,24 +178,11 @@ async def _send_verse_to_user(bot: Bot, user: User) -> None:
     parts.append(t("verse.counter.activity_cta", user.lang))
     text = "\n".join(parts)
 
-    builder = InlineKeyboardBuilder()
-    builder.button(
-        text=t("verse.read_btn", user.lang),
-        callback_data="verse:read",
+    markup = app_markup(
+        t("verse.open_chapter", user.lang), f"/bible/read/{verse['abbrev']}/{verse['chapter']}"
     )
-    builder.button(
-        text=t("verse.open_chapter", user.lang),
-        callback_data=f"read:ch:{verse['abbrev']}:{verse['chapter']}"
-    )
-    builder.button(
-        text=t("common.back_to_menu", user.lang),
-        callback_data="open_menu"
-    )
-    builder.adjust(1)
-
     await _deliver(
-        bot, user.tg_id, "notif_verse", "рассылка стиха дня",
-        text=text, reply_markup=builder.as_markup(),
+        bot, user.tg_id, "notif_verse", "рассылка стиха дня", text=text, reply_markup=markup,
     )
 
 
@@ -188,44 +229,25 @@ async def _send_prayer_to_user(bot: Bot, user: User) -> None:
         parts.append(share)
     text_body = "\n".join(parts)
 
-    builder = InlineKeyboardBuilder()
-    builder.button(
-        text=t("pray.amen_btn", user.lang),
-        callback_data="pray:amen",
-    )
-    builder.button(
-        text=t("pray.notif.push_open", user.lang),
-        callback_data="pray",
-    )
-    builder.button(
-        text=t("common.back_to_menu", user.lang),
-        callback_data="open_menu",
-    )
-    builder.adjust(1)
-
     await _deliver(
         bot, user.tg_id, "notif_prayer", "рассылка молитвы дня",
-        text=text_body, reply_markup=builder.as_markup(), disable_web_page_preview=True,
+        text=text_body, reply_markup=app_markup(t("pray.notif.push_open", user.lang), "/prayers"),
+        disable_web_page_preview=True,
     )
 
 
 # ============ Отправка плана чтения ============
 
-async def _send_plan_to_user(bot: Bot, user: User, progress: PlanProgress) -> None:
-    """Отправить юзеру уведомление о плане чтения на сегодня."""
-    plan = PlanService.get_plan(progress.plan_id)
-    if not plan:
-        return
-
+def _plan_block(user: User, progress: PlanProgress) -> list[str] | None:
+    """Строки пуша про один план; None — плана или чтений на этот день нет."""
+    if not PlanService.get_plan(progress.plan_id):
+        return None
     readings = PlanService.get_day_readings(progress.plan_id, progress.current_day)
     if not readings:
-        return
+        return None
 
     plan_name = PlanService.get_plan_name(progress.plan_id, user.lang)
-
-    parts = [
-        t("plan.push_title", user.lang, name=plan_name),
-    ]
+    parts = [t("plan.push_title", user.lang, name=plan_name)]
 
     # Мягкий nudge при простое: если последняя отметка была давно (в зоне юзера),
     # бережно напоминаем, не упрекая. Не показываем тем, кто ещё ни дня не отмечал.
@@ -235,36 +257,40 @@ async def _send_plan_to_user(bot: Bot, user: User, progress: PlanProgress) -> No
             parts.append("")
             parts.append(t("plan.nudge", user.lang, days=days_idle))
 
-    parts += [
-        "",
-        t("plan.push_today", user.lang, day=progress.current_day),
-    ]
-
+    parts += ["", t("plan.push_today", user.lang, day=progress.current_day)]
     for r in readings:
         book_name = BibleService.get_book_name(r["abbrev"], user.lang)
         parts.append(t("plan.push_reading", user.lang, book=book_name, chapter=r["chapter"]))
+    return parts
 
-    text = "\n".join(parts)
 
-    # Кнопки: открыть каждую главу в изолированном режиме плана + переход на план
-    builder = InlineKeyboardBuilder()
-    for idx, r in enumerate(readings):
-        book_name = BibleService.get_book_name(r["abbrev"], user.lang)
-        builder.button(
-            text=f"📖 {book_name} {r['chapter']}",
-            callback_data=f"plan:read:{idx}"
-        )
-    builder.button(
-        text=t("plan.menu_button", user.lang),
-        callback_data="plan"
+async def _send_plans_to_user(bot: Bot, user: User, progresses: list[PlanProgress]) -> None:
+    """Пуш о планах чтения на сегодня: один план — как раньше, несколько — одно сообщение.
+
+    Несколько планов в одну минуту объединяем, чтобы не слать юзеру 2–3 пуша подряд.
+    """
+    items = [(p, block) for p in progresses if (block := _plan_block(user, p))]
+    if not items:
+        return
+
+    # Кнопка ведёт на экран прогресса плана в приложении; у нескольких планов — по кнопке на план.
+    if len(items) == 1:
+        progress, block = items[0]
+        text = "\n".join(block)
+        labels = [t("plan.menu_button", user.lang)]
+        context = f"рассылка плана {progress.plan_id}, день {progress.current_day}"
+    else:
+        text = "\n\n".join("\n".join(block) for _, block in items)
+        labels = [f"📖 {PlanService.get_plan_name(p.plan_id, user.lang)}" for p, _ in items]
+        context = "рассылка планов " + ",".join(str(p.plan_id) for p, _ in items)
+    buttons = [
+        app_button(label, f"/plans/progress/{p.id}") for label, (p, _) in zip(labels, items)
+    ]
+    markup = (
+        InlineKeyboardMarkup(inline_keyboard=[[b] for b in buttons if b]) if any(buttons) else None
     )
-    builder.adjust(1)
 
-    await _deliver(
-        bot, user.tg_id, "notif_plan",
-        f"рассылка плана {progress.plan_id}, день {progress.current_day}",
-        text=text, reply_markup=builder.as_markup(),
-    )
+    await _deliver(bot, user.tg_id, "notif_plan", context, text=text, reply_markup=markup)
 
 
 # ============ Health-check ресурсов ============
@@ -419,6 +445,7 @@ async def _maintenance(bot: Bot) -> None:
         # Приватность: чистим старые тексты AI-запросов. После отчётов, чтобы
         # месячный отчёт успел учесть запросы до их удаления.
         await AIPastorService.cleanup_old_requests()
+        await PrayerRequestService.purge_deleted()
 
 
 async def _send_all(bot: Bot, verse_users, plan_rows, prayer_users) -> None:
@@ -428,9 +455,12 @@ async def _send_all(bot: Bot, verse_users, plan_rows, prayer_users) -> None:
             await _send_verse_to_user(bot, user)
         except Exception as e:
             logger.warning(f"Ошибка стиха дня для {user.tg_id}: {e}")
+    by_user: dict[int, tuple[User, list[PlanProgress]]] = {}
     for progress, user in plan_rows:
+        by_user.setdefault(user.tg_id, (user, []))[1].append(progress)
+    for user, progresses in by_user.values():
         try:
-            await _send_plan_to_user(bot, user, progress)
+            await _send_plans_to_user(bot, user, progresses)
         except Exception as e:
             logger.warning(f"Ошибка плана для {user.tg_id}: {e}")
     for user in prayer_users:

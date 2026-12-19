@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 
-const TABS = ['/bible', '/plans', '/prayers', '/profile', '/'] as const
+const TABS = ['/bible', '/plans', '/prayers', '/pastor', '/profile', '/'] as const
 
 test('Mini App opens in Telegram theme and tabs work', async ({
   tgPage: page,
@@ -17,12 +17,12 @@ test('Mini App opens in Telegram theme and tabs work', async ({
   expect(rootBg).toBe(theme.bgColor)
   if (theme.name === 'dark') {
     const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-    // #231942 — фирменный тёмный фон из дизайн-токенов, а не --tg-theme-bg-color.
-    expect(bodyBg).toBe('rgb(35, 25, 66)')
+    // #1c1438 — фирменный тёмный фон (--color-bg) из дизайн-токенов, а не --tg-theme-bg-color.
+    expect(bodyBg).toBe('rgb(28, 20, 56)')
   }
 
   const links = page.locator('nav a')
-  await expect(links).toHaveCount(5)
+  await expect(links).toHaveCount(6)
   for (const link of await links.all()) {
     const box = await link.boundingBox()
     expect(box!.width).toBeGreaterThanOrEqual(44)
@@ -30,7 +30,7 @@ test('Mini App opens in Telegram theme and tabs work', async ({
   }
 
   for (const [i, path] of TABS.entries()) {
-    await links.nth(i === 4 ? 0 : i + 1).click()
+    await links.nth(i === 5 ? 0 : i + 1).click()
     await expect(page).toHaveURL((url) => url.pathname === path)
   }
 

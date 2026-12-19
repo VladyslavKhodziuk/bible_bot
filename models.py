@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from sqlalchemy import BigInteger, String, Integer, DateTime, Date, Boolean, Text
+from sqlalchemy import BigInteger, String, Integer, DateTime, Date, Boolean, Text, UniqueConstraint, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
 from timeutils import utcnow
@@ -51,9 +51,44 @@ class Bookmark(Base):
     verse: Mapped[int] = mapped_column()
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Перевод, в котором поставлена закладка: номер стиха пересчитывается при
+    # открытии в другом переводе. NULL — старые закладки бота, без пересчёта.
+    translation: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     def __repr__(self) -> str:
         return f"<Bookmark user={self.user_id} ref={self.abbrev} {self.chapter}:{self.verse}>"
+
+
+class ChapterRead(Base):
+    """Отметка «глава открыта» в Mini App — для честного счёта прочитанных глав.
+
+    Одна строка на (юзер, книга, глава) независимо от перевода: повторное
+    открытие и другой перевод той же главы новую строку не дают.
+    """
+    __tablename__ = "chapter_reads"
+    __table_args__ = (
+        UniqueConstraint("user_id", "abbrev", "chapter", name="uq_chapter_reads_user_ref"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)  # tg_id юзера
+    abbrev: Mapped[str] = mapped_column(String(10))
+    chapter: Mapped[int] = mapped_column()
+    first_read_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ReadingPosition(Base):
+    """Где юзер остановился в Mini App — чтобы «Продолжить чтение» вело туда же. Одна на юзера."""
+    __tablename__ = "reading_positions"
+    __table_args__ = (UniqueConstraint("user_id", name="uq_reading_positions_user"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)  # tg_id юзера; индекс даёт unique-ограничение
+    abbrev: Mapped[str] = mapped_column(String(10))
+    chapter: Mapped[int] = mapped_column()
+    verse: Mapped[int] = mapped_column(default=1)
+    translation: Mapped[str] = mapped_column(String(20))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class PrayerFavorite(Base):
@@ -67,6 +102,28 @@ class PrayerFavorite(Base):
 
     def __repr__(self) -> str:
         return f"<PrayerFavorite user={self.user_id} prayer={self.prayer_id}>"
+
+
+class PrayerRequest(Base):
+    """Личная просьба «Мои молитвы». Текст — персональные данные: не логировать."""
+    __tablename__ = "prayer_requests"
+    __table_args__ = (
+        Index("ix_prayer_requests_user", "user_id", "deleted_at"),
+        Index("ix_prayer_requests_deleted", "deleted_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)  # tg_id юзера
+    title: Mapped[str] = mapped_column(String(120))
+    text: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    tag: Mapped[str | None] = mapped_column(String(16), nullable=True)  # family/work/health/gratitude
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # мягкое удаление
+
+    def __repr__(self) -> str:  # без текста: приватность
+        return f"<PrayerRequest id={self.id} user={self.user_id}>"
 
 
 class Feedback(Base):
@@ -90,6 +147,13 @@ class Feedback(Base):
 class PlanProgress(Base):
     """Прогресс пользователя по активному плану чтения."""
     __tablename__ = "plan_progress"
+    # Один активный экземпляр каждого плана на юзера (гонка двух запусков → IntegrityError).
+    __table_args__ = (
+        Index(
+            "uq_plan_progress_active", "user_id", "plan_id",
+            unique=True, sqlite_where=text("status = 'active'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, index=True)
@@ -101,6 +165,9 @@ class PlanProgress(Base):
     completed_days: Mapped[str] = mapped_column(String(2000), default="[]")
     status: Mapped[str] = mapped_column(String(20), default="active")
     last_completion_date: Mapped[date | None] = mapped_column(Date, nullable=True)  # для защиты от мультикликов
+    # Последнее касание (запуск, отметка дня, чтение, смена уведомления): по нему выбирается
+    # «текущий» план для бота и «Продолжить чтение» на Главной. Ставится явно в PlanService.
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     # Уведомления
     notification_enabled: Mapped[bool] = mapped_column(default=True)

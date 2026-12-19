@@ -126,7 +126,8 @@ ALERT_DISK_THRESHOLD = float(os.getenv("ALERT_DISK_THRESHOLD", "90"))
 INIT_DATA_MAX_AGE = int(os.getenv("INIT_DATA_MAX_AGE", "86400"))
 
 # ── Mini App / API в процессе бота ───────────────────────
-# Railway отдаёт порт в $PORT. WEBAPP_URL — публичный https-адрес Mini App.
+# Railway отдаёт порт в $PORT. WEBAPP_URL — публичный https-адрес Mini App:
+# из него строятся все web_app-кнопки бота (services/webapp_link.py).
 API_PORT = int(os.getenv("PORT", "8080"))
 WEBAPP_URL = os.getenv("WEBAPP_URL", "")
 # Собранный фронтенд (npm run build); если папки нет, API работает без статики.

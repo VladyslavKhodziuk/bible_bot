@@ -78,3 +78,40 @@ def test_cli_roundtrip_ok_and_loss_exit_1(tmp_db_with_data, tmp_path):
     r = _run("compare", out, tmp_db_with_data)
     assert r.returncode == 1
     assert "users: 2 → 1" in r.stdout
+
+
+def test_snapshot_reading_tables(tmp_db_with_data, tmp_path):
+    s = snapshot(tmp_db_with_data)
+    assert s["chapter_reads"] == 0 and s["reading_positions"] == 0
+
+    con = sqlite3.connect(tmp_db_with_data)
+    con.execute(
+        "INSERT INTO chapter_reads (user_id, abbrev, chapter, first_read_at) "
+        "VALUES (1, 'gen', 1, '2026-01-01'), (1, 'gen', 2, '2026-01-01')"
+    )
+    con.execute(
+        "INSERT INTO reading_positions (user_id, abbrev, chapter, verse, translation, updated_at) "
+        "VALUES (1, 'gen', 2, 1, 'ru_synodal', '2026-01-01')"
+    )
+    con.commit()
+    con.close()
+    s = snapshot(tmp_db_with_data)
+    assert s["chapter_reads"] == 2 and s["reading_positions"] == 1
+
+
+def test_snapshot_skips_missing_reading_tables(tmp_path):
+    db = tmp_path / "old.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE bookmarks (id INTEGER)")
+    con.commit()
+    con.close()
+    s = snapshot(db)
+    assert s == {"bookmarks": 0}
+
+
+def test_compare_reading_tables_strict():
+    assert compare({"chapter_reads": 10}, {"chapter_reads": 9}) == ["chapter_reads: 10 → 9"]
+    assert compare({"reading_positions": 10}, {"reading_positions": 9}) == [
+        "reading_positions: 10 → 9"
+    ]
+    assert compare({"chapter_reads": 10}, {"chapter_reads": 11}) == []

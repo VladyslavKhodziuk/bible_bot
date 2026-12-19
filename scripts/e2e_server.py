@@ -12,6 +12,7 @@ import signal
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -25,12 +26,43 @@ os.environ["BOT_TOKEN"] = E2E_BOT_TOKEN
 os.environ["GEMINI_API_KEY"] = "test"
 os.environ["BOT_DATA_DIR"] = str(DATA_DIR)
 os.environ["ADMIN_IDS"] = "1"
+# Один пользователь e2e делает пачки запросов быстрее лимита бота (15 за 3 с).
+os.environ["THROTTLE_MAX_EVENTS"] = "1000"
 
 import uvicorn  # noqa: E402
 
 import models  # noqa: E402,F401  (регистрирует таблицы)
+import services.ai_pastor_service as ai_pastor_service  # noqa: E402
 from api.app import create_app  # noqa: E402
 from database import engine, init_db, run_migrations  # noqa: E402
+from services.bible_service import BibleService  # noqa: E402
+from services.plan_service import PlanService  # noqa: E402
+from services.prayer_service import PrayerService  # noqa: E402
+from services.topic_service import TopicService  # noqa: E402
+
+
+class _StubBot:
+    """Вместо aiogram.Bot: ни одного запроса к api.telegram.org."""
+
+    async def create_invoice_link(self, **kwargs: object) -> str:
+        return "https://t.me/$e2e-invoice"
+
+    async def send_message(self, chat_id: int, text: str, **kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(message_id=1)
+
+
+class _StubGemini:
+    """Вместо google-genai: ни одного запроса к Google. Слово «кризис» в вопросе → [CRISIS]."""
+
+    class models:  # noqa: N801
+        @staticmethod
+        def generate_content(*, model: str, contents: list, config: object) -> SimpleNamespace:
+            question = contents[-1].parts[0].text
+            marker = "[CRISIS]" if "кризис" in question.lower() else "[NORMAL]"
+            return SimpleNamespace(
+                text=f"Тестовый ответ.\n{marker}",
+                candidates=[SimpleNamespace(finish_reason=None)],
+            )
 
 
 async def main() -> None:
@@ -41,7 +73,12 @@ async def main() -> None:
     assert db_path.is_relative_to(DATA_DIR), f"e2e смотрит не во временную БД: {db_path}"
     await init_db()
     await run_migrations()
-    app = create_app(static_dir=dist)
+    BibleService.load()
+    TopicService.load()
+    PlanService.load()
+    PrayerService.load()
+    ai_pastor_service._client = _StubGemini()
+    app = create_app(static_dir=dist, bot=_StubBot())  # type: ignore[arg-type]
     config = uvicorn.Config(app, host="127.0.0.1", port=E2E_PORT, log_level="warning")
     server = uvicorn.Server(config)
     # Playwright останавливает сервер SIGTERM'ом: гасим его штатно, чтобы finally

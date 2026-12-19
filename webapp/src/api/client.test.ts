@@ -27,4 +27,19 @@ describe('apiFetch', () => {
     expect(err).toBeInstanceOf(ApiError)
     expect(err).toMatchObject({ status: 409, code: 'limit_exceeded' })
   })
+
+  test('204 returns undefined', async () => {
+    server.use(http.delete('/api/x', () => new HttpResponse(null, { status: 204 })))
+    await expect(apiFetch('/api/x', { method: 'DELETE' })).resolves.toBeUndefined()
+  })
+
+  test('non-JSON 200 body -> invalid_response', async () => {
+    server.use(http.get('/api/x', () => new HttpResponse('<html>', { status: 200 })))
+    await expect(apiFetch('/api/x')).rejects.toMatchObject({ status: 200, code: 'invalid_response' })
+  })
+
+  test('offline fetch TypeError -> network', async () => {
+    server.use(http.get('/api/x', () => HttpResponse.error()))
+    await expect(apiFetch('/api/x')).rejects.toMatchObject({ status: 0, code: 'network' })
+  })
 })

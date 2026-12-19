@@ -6,14 +6,13 @@ from contextlib import suppress
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 
 from api.app import create_app
 from api.server import build_server
 from config import API_PORT, BOT_TOKEN, DATA_DIR, WEBAPP_DIST
 from database import PersistenceStatus, init_db, run_migrations, verify_persistence
-from handlers import start, menu, settings, read, verse, topics, pray, prayer_notifications, prayer_favorites, bookmarks, notifications, cabinet, feedback, search, plan, donate, ai_pastor, app_entry, chatid, freetext, reply_menu
-from handlers import help as help_cmd
+from handlers import chatid, donate, feedback, moved, start
 from services.plan_service import PlanService
 from services.scheduler import setup_scheduler
 from services.bible_service import BibleService
@@ -22,6 +21,7 @@ from services.prayer_service import PrayerService
 from services.alert_service import AlertService
 from services.analytics_service import AnalyticsService
 from services import bot_meta
+from services.webapp_link import app_url
 from middlewares.analytics import AnalyticsMiddleware
 
 logging.basicConfig(
@@ -33,12 +33,17 @@ logger = logging.getLogger(__name__)
 
 async def set_bot_commands(bot: Bot):
     """Устанавливает список команд, отображаемых в меню Telegram (синяя кнопка)."""
-    commands = [
-        BotCommand(command="start", description="Iniciar / Почати / Начать"),
-        BotCommand(command="menu", description="Menú / Меню / Меню"),
-        BotCommand(command="help", description="Ayuda / Допомога / Помощь"),
-    ]
+    commands = [BotCommand(command="start", description="Iniciar / Почати / Начать")]
     await bot.set_my_commands(commands)
+
+
+async def setup_menu_button(bot: Bot) -> None:
+    """Кнопка меню слева от поля ввода открывает Mini App у всех пользователей."""
+    url = app_url("/")
+    if url is None:
+        logger.warning("WEBAPP_URL не https — кнопку меню не меняем, у /start и пушей не будет кнопок")
+        return
+    await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Bible Way", web_app=WebAppInfo(url=url)))
 
 
 async def main():
@@ -49,6 +54,14 @@ async def main():
         DATA_DIR, os.getenv("BOT_DATA_DIR"), os.getenv("RAILWAY_ENVIRONMENT"),
     )
 
+    # Bot создаётся без сетевых запросов. AlertService получает его до миграций,
+    # чтобы алерт миграции (например, дубли активных планов) дошёл до админов.
+    bot = Bot(
+        token=BOT_TOKEN,
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML)
+    )
+    AlertService.init(bot)
+
     await init_db()
     await run_migrations()
     logger.info("База данных готова")
@@ -58,14 +71,7 @@ async def main():
     PlanService.load()
     PrayerService.load()
 
-    bot = Bot(
-        token=BOT_TOKEN,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML)
-    )
     dp = Dispatcher()
-
-    # Алерты админу о сбоях — сохраняем bot, чтобы notify работал отовсюду
-    AlertService.init(bot)
 
     # Сверка с прошлым стартом: алерт в админ-чат, если БД пуста после рестарта
     # (Volume отвалился). Вызываем после AlertService.init, чтобы алерт ушёл.
@@ -74,39 +80,20 @@ async def main():
     # Аналитика + throttling: один middleware видит каждое обновление
     dp.update.outer_middleware(AnalyticsMiddleware())
 
-    # Подключаем роутеры
-    # reply_menu — первым: постоянные reply-кнопки работают как глобальный
-    # «escape» даже изнутри FSM (точный матч ярлыка не перехватывает обычный ввод).
-    dp.include_router(reply_menu.router)
+    # Подключаем роутеры. Всё меню — в Mini App; в чате остаются /start, платежи Stars,
+    # реплай админа на фидбек и chatid. moved — последним: ловит любые старые кнопки и текст.
     dp.include_router(feedback.router)
     dp.include_router(donate.router)
     dp.include_router(start.router)
-    dp.include_router(menu.router)
-    dp.include_router(help_cmd.router)
-    dp.include_router(settings.router)
-    dp.include_router(read.router)
-    dp.include_router(verse.router)
-    dp.include_router(topics.router)
-    dp.include_router(pray.router)
-    dp.include_router(prayer_notifications.router)
-    dp.include_router(prayer_favorites.router)
-    dp.include_router(bookmarks.router)
-    dp.include_router(notifications.router)
-    dp.include_router(cabinet.router)
-    dp.include_router(search.router)
-    dp.include_router(plan.router)
-    dp.include_router(ai_pastor.router)
-    dp.include_router(app_entry.router)
-    # chatid — перед freetext, чтобы первым ловить пересылки (F.forward_origin)
     dp.include_router(chatid.router)
-    # freetext — самым последним: ловит весь необработанный ввод (catch-all)
-    dp.include_router(freetext.router)
+    dp.include_router(moved.router)
 
     # Команды и username — best-effort: кратковременный сетевой обрыв на старте
     # не должен мешать боту подняться (start_polling сам переподключится).
     try:
         await set_bot_commands(bot)
-        logger.info("Команды бота установлены")
+        await setup_menu_button(bot)
+        logger.info("Команды и кнопка меню бота установлены")
     except Exception as e:
         logger.warning(f"Не удалось установить команды бота (сеть?): {type(e).__name__}: {e}")
 
@@ -123,7 +110,8 @@ async def main():
     server = None
     if persistence is PersistenceStatus.OK:
         server = build_server(
-            create_app(static_dir=WEBAPP_DIST if WEBAPP_DIST.is_dir() else None), port=API_PORT
+            create_app(static_dir=WEBAPP_DIST if WEBAPP_DIST.is_dir() else None, bot=bot),
+            port=API_PORT,
         )
     else:
         logger.critical(

@@ -1,0 +1,14 @@
+{
+  "statusLine": { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/usage_guard.sh\" statusline" },
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/usage_guard.sh\"" }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "*", "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/usage_guard.sh\"" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/handoff_check.sh\"" }] }
+    ]
+  }
+}

@@ -1,17 +1,27 @@
-"""Сервис AI Пастыря — обёртка над Gemini API + лимиты + промпт."""
+"""Сервис AI Пастыря — обёртка над Gemini API + лимиты + промпт.
+
+Тексты вопросов и ответов — особо чувствительные данные: в логи и алерты
+пишем только user_id, длину, флаг кризиса и класс/код ошибки.
+"""
+
 import asyncio
+import contextlib
 import logging
-from datetime import datetime, date, timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from google import genai
 from google.genai import types
 from google.genai.errors import APIError
-from sqlalchemy import select, func, desc, delete
+from sqlalchemy import delete, func, insert, literal, select, update
 
-from config import GEMINI_API_KEY, AI_REQUEST_RETENTION_DAYS
+from config import AI_REQUEST_RETENTION_DAYS, GEMINI_API_KEY
 from database import async_session
-from models import AIRequest, AIConsent
+from models import AIConsent, AIRequest
 from services.alert_service import AlertService
+from services.errors import LimitExceeded
+from services.timezones import local_now
 from timeutils import utcnow
 
 logger = logging.getLogger(__name__)
@@ -19,11 +29,21 @@ logger = logging.getLogger(__name__)
 # Используемая модель — Gemini 2.5 Flash (бесплатный тариф)
 MODEL_NAME = "gemini-2.5-flash"
 
-# Лимит запросов в день на юзера
+# Лимит запросов в день на юзера («день» — по часовому поясу пользователя)
 DAILY_LIMIT = 3
 
 # Сколько последних запросов из сессии передаём в контекст
 SESSION_MEMORY_SIZE = 3
+
+MIN_QUESTION_LENGTH = 5
+MAX_QUESTION_LENGTH = 1000
+
+_MAX_RETRIES = 3
+_RETRY_DELAY = 1.0  # секунды, удваивается: 1, 2, 4
+# У google-genai по умолчанию нет таймаута: зависший вызов держал бы бронь и _in_flight.
+# shortcut: поток с зависшим вызовом доживает сам, пока Google не ответит.
+_CALL_TIMEOUT = 30.0
+_TRANSIENT_CODES = (429, 500, 502, 503, 504)
 
 
 # ============ Промпт системы ============
@@ -169,10 +189,10 @@ SYSTEM_PROMPT = """════════════════════�
 
 # ============ Клиент Gemini ============
 
-_client = None
+_client: Any = None
 
 
-def get_client():
+def get_client() -> Any:
     """Ленивая инициализация Gemini клиента."""
     global _client
     if _client is None:
@@ -180,10 +200,11 @@ def get_client():
     return _client
 
 
-# ============ Fallback при сбое API ============
+# ============ Fallback при сбое API (бот, HTML) ============
 
-def _get_fallback_message(lang: str) -> str:
-    """Сообщение, если AI недоступен."""
+
+def fallback_message(lang: str) -> str:
+    """Сообщение бота, если AI недоступен."""
     messages = {
         "ru": (
             "🙏 Извини, я сейчас не могу ответить. "
@@ -212,7 +233,135 @@ def _get_fallback_message(lang: str) -> str:
     return messages.get(lang, messages["ru"])
 
 
+# ============ Вспомогательное ============
+
+
+@dataclass(frozen=True)
+class AskResult:
+    """Итог вопроса. answer=None — модель недоступна, попытка не потрачена."""
+
+    answer: str | None
+    is_crisis: bool
+    remaining: int
+
+
+def day_start_utc(tz: str) -> datetime:
+    """Полночь «сегодня» в зоне пользователя как naive UTC (как хранится created_at)."""
+    midnight = local_now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    return midnight.astimezone(UTC).replace(tzinfo=None)
+
+
+def _today(user_id: int, tz: str) -> tuple[Any, ...]:
+    return (AIRequest.user_id == user_id, AIRequest.created_at >= day_start_utc(tz))
+
+
+# Бронь попытки — строка с пустым ответом; в историю и контекст не попадает.
+_DONE = AIRequest.response_text != ""
+
+_SAFETY = [
+    types.SafetySetting(category=category, threshold=types.HarmBlockThreshold.BLOCK_ONLY_HIGH)
+    for category in (
+        types.HarmCategory.HARM_CATEGORY_HARASSMENT,
+        types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+        types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+        types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+    )
+]
+
+
+async def _generate(contents: list[types.Content], user_id: int) -> tuple[str, bool] | None:
+    """Вызов Gemini с ретраями. None — сбой (алерт уже отправлен)."""
+    # Смягчённые фильтры: для библейских и кризисных тем нужна возможность
+    # говорить о трудном (насилие, суицид как тема) без блокировки.
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM_PROMPT,
+        temperature=0.7,
+        max_output_tokens=2000,
+        # gemini-2.5-flash по умолчанию тратит часть max_output_tokens на
+        # внутренние "размышления"; при большом размышлении на сам ответ не
+        # остаётся бюджета и он обрывается на полуслове. Отключаем — промпт
+        # жёстко структурирован, chain-of-thought тут не нужен.
+        thinking_config=types.ThinkingConfig(thinking_budget=0),
+        safety_settings=_SAFETY,
+    )
+    client = get_client()
+    delay = _RETRY_DELAY
+    response = None
+    for attempt in range(1, _MAX_RETRIES + 1):
+        try:
+            response = await asyncio.wait_for(
+                asyncio.to_thread(
+                    client.models.generate_content,
+                    model=MODEL_NAME,
+                    contents=contents,
+                    config=config,
+                ),
+                _CALL_TIMEOUT,
+            )
+            break
+        except APIError as e:
+            # Текст ошибки не пишем: не гарантировано, что в нём нет текста запроса.
+            code = getattr(e, "code", None) or 0
+            if code not in _TRANSIENT_CODES:
+                logger.error("Gemini постоянная ошибка %s (попытка %s)", code, attempt)
+                await AlertService.alert_error(
+                    key="gemini_permanent",
+                    title="Gemini: постоянная ошибка",
+                    detail=f"Код {code}",
+                )
+                return None
+            logger.warning(
+                "Gemini временная ошибка %s (попытка %s/%s)", code, attempt, _MAX_RETRIES
+            )
+            if attempt == _MAX_RETRIES:
+                await AlertService.alert_error(
+                    key="gemini_down",
+                    title="Gemini недоступен",
+                    detail=f"Исчерпаны ретраи, код {code}",
+                )
+                return None
+        except Exception as e:
+            # Сетевая ошибка (RemoteProtocolError, timeout и т.п.) — повторяем
+            name = type(e).__name__
+            logger.warning("Сетевая ошибка Gemini %s (попытка %s/%s)", name, attempt, _MAX_RETRIES)
+            if attempt == _MAX_RETRIES:
+                await AlertService.alert_error(
+                    key="gemini_network",
+                    title="Gemini: сетевой сбой",
+                    detail=f"Исчерпаны ретраи: {name}",
+                )
+                return None
+        await asyncio.sleep(delay)
+        delay *= 2
+
+    if response is None:
+        return None
+
+    # Защита от обрыва на полуслове: лучше fallback, чем незаконченная фраза.
+    finish_reason = None
+    with contextlib.suppress(AttributeError, IndexError, TypeError):
+        finish_reason = response.candidates[0].finish_reason
+    if finish_reason == types.FinishReason.MAX_TOKENS:
+        logger.warning("Gemini ответ обрезан по лимиту токенов для %s", user_id)
+        await AlertService.alert_error(
+            key="gemini_truncated",
+            title="Gemini: ответ обрезан",
+            detail="finish_reason=MAX_TOKENS — показан fallback вместо обрыва",
+        )
+        return None
+
+    if not response.text:
+        logger.warning("Gemini вернул пустой ответ для %s", user_id)
+        return None
+
+    full_text = response.text.strip()
+    is_crisis = "[CRISIS]" in full_text
+    clean = full_text.replace("[CRISIS]", "").replace("[NORMAL]", "").strip()
+    return (clean, is_crisis) if clean else None
+
+
 # ============ Сервис ============
+
 
 class AIPastorService:
     """Сервис работы с AI Пастырём."""
@@ -223,48 +372,36 @@ class AIPastorService:
     async def has_consented(user_id: int) -> bool:
         """Проверить — согласен ли юзер с правилами."""
         async with async_session() as session:
-            result = await session.execute(
-                select(AIConsent).where(AIConsent.user_id == user_id)
-            )
+            result = await session.execute(select(AIConsent).where(AIConsent.user_id == user_id))
             return result.scalar_one_or_none() is not None
 
     @staticmethod
     async def give_consent(user_id: int) -> None:
-        """Сохранить согласие юзера."""
+        """Сохранить согласие юзера (повтор — без изменений)."""
         async with async_session() as session:
-            result = await session.execute(
-                select(AIConsent).where(AIConsent.user_id == user_id)
-            )
+            result = await session.execute(select(AIConsent).where(AIConsent.user_id == user_id))
             if result.scalar_one_or_none():
                 return
-            consent = AIConsent(user_id=user_id)
-            session.add(consent)
+            session.add(AIConsent(user_id=user_id))
             await session.commit()
-        logger.info(f"Юзер {user_id} согласился с правилами AI Пастыря")
+        logger.info("Юзер %s согласился с правилами AI Пастыря", user_id)
 
     # ============ Лимиты ============
 
     @staticmethod
-    async def requests_today(user_id: int) -> int:
-        """Сколько запросов юзер сделал сегодня."""
-        today_start = datetime.combine(date.today(), datetime.min.time())
+    async def requests_today(user_id: int, tz: str) -> int:
+        """Сколько попыток юзер потратил сегодня (по своему поясу), включая брони."""
         async with async_session() as session:
             result = await session.execute(
-                select(func.count(AIRequest.id)).where(
-                    AIRequest.user_id == user_id,
-                    AIRequest.created_at >= today_start,
-                )
+                select(func.count(AIRequest.id)).where(*_today(user_id, tz))
             )
             return result.scalar_one()
 
     @staticmethod
-    async def can_make_request(user_id: int) -> tuple[bool, int]:
-        """
-        Может ли юзер сделать запрос. Возвращает (можно, осталось).
-        """
-        count = await AIPastorService.requests_today(user_id)
-        remaining = DAILY_LIMIT - count
-        return remaining > 0, max(0, remaining)
+    async def can_make_request(user_id: int, tz: str) -> tuple[bool, int]:
+        """Может ли юзер сделать запрос. Возвращает (можно, осталось)."""
+        remaining = max(0, DAILY_LIMIT - await AIPastorService.requests_today(user_id, tz))
+        return remaining > 0, remaining
 
     # ============ Очистка старых запросов (приватность) ============
 
@@ -278,222 +415,91 @@ class AIPastorService:
         """
         cutoff = utcnow() - timedelta(days=AI_REQUEST_RETENTION_DAYS)
         async with async_session() as session:
-            result = await session.execute(
-                delete(AIRequest).where(AIRequest.created_at < cutoff)
-            )
+            result = await session.execute(delete(AIRequest).where(AIRequest.created_at < cutoff))
             await session.commit()
-        deleted = result.rowcount or 0
+        deleted: int = getattr(result, "rowcount", 0) or 0
         if deleted:
-            logger.info(
-                f"Очистка ai_requests: удалено {deleted} строк старше {cutoff:%d.%m.%Y}"
-            )
+            logger.info("Очистка ai_requests: удалено %s строк старше %s", deleted, cutoff)
         return deleted
 
-    # ============ Контекст сессии ============
+    # ============ История за сегодня ============
 
     @staticmethod
-    async def get_session_history(user_id: int) -> list[dict]:
-        """
-        Получить последние запросы юзера за СЕГОДНЯ для контекста.
-        Возвращает: [{"role": "user", "text": "..."}, {"role": "model", "text": "..."}]
-        """
-        today_start = datetime.combine(date.today(), datetime.min.time())
+    async def today_history(user_id: int, tz: str) -> list[AIRequest]:
+        """Завершённые пары за сегодня (по поясу юзера), старые сверху."""
         async with async_session() as session:
             result = await session.execute(
                 select(AIRequest)
-                .where(
-                    AIRequest.user_id == user_id,
-                    AIRequest.created_at >= today_start,
-                )
-                .order_by(desc(AIRequest.created_at))
-                .limit(SESSION_MEMORY_SIZE)
+                .where(*_today(user_id, tz), _DONE)
+                .order_by(AIRequest.created_at, AIRequest.id)
             )
-            requests = list(result.scalars().all())
+            return list(result.scalars().all())
 
-        # В обратном порядке (от старого к новому)
-        requests.reverse()
-
-        history = []
-        for req in requests:
-            history.append({"role": "user", "text": req.request_text})
-            history.append({"role": "model", "text": req.response_text})
-        return history
-
-    # ============ Главный метод: отправка запроса ============
+    # ============ Главный метод: вопрос ============
 
     @staticmethod
-    async def send_request(
-        user_id: int, user_message: str, lang: str,
-    ) -> tuple[str, bool]:
+    async def ask(user_id: int, text: str, lang: str, tz: str) -> AskResult:
+        """Забронировать попытку, спросить Gemini, сохранить ответ.
+
+        Нет свободной попытки — LimitExceeded(DAILY_LIMIT). Сбой модели — бронь
+        удаляется (попытка не тратится), answer=None.
         """
-        Отправить запрос в Gemini, получить ответ.
+        history = (await AIPastorService.today_history(user_id, tz))[-SESSION_MEMORY_SIZE:]
+        request_id = await _reserve(user_id, text, lang, tz)
+        contents: list[types.Content] = []
+        for req in history:
+            contents.append(types.Content(role="user", parts=[types.Part(text=req.request_text)]))
+            contents.append(types.Content(role="model", parts=[types.Part(text=req.response_text)]))
+        contents.append(types.Content(role="user", parts=[types.Part(text=text)]))
 
-        Возвращает: (response_text, is_crisis)
-        - response_text — ответ AI без маркера [CRISIS]/[NORMAL]
-        - is_crisis — был ли определён как кризисный
-        При ошибке API возвращает fallback и is_crisis=False.
-        """
-        client = get_client()
-
-        # Собираем историю сессии для контекста
-        history = await AIPastorService.get_session_history(user_id)
-
-        # Формируем контекст в формате Gemini
-        contents = []
-        for entry in history:
-            role = "user" if entry["role"] == "user" else "model"
-            contents.append(
-                types.Content(role=role, parts=[types.Part(text=entry["text"])])
-            )
-
-        # Добавляем текущий запрос
-        contents.append(
-            types.Content(role="user", parts=[types.Part(text=user_message)])
-        )
-
-        # === Safety settings: смягчаем фильтры ===
-        # Для библейского контента и кризисных тем нужна возможность
-        # говорить о трудном (насилие, суицид как тема) без блокировки.
-        safety_settings = [
-            types.SafetySetting(
-                category=types.HarmCategory.HARM_CATEGORY_HARASSMENT,
-                threshold=types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-            ),
-            types.SafetySetting(
-                category=types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-                threshold=types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-            ),
-            types.SafetySetting(
-                category=types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-                threshold=types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-            ),
-            types.SafetySetting(
-                category=types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-                threshold=types.HarmBlockThreshold.BLOCK_ONLY_HIGH,
-            ),
-        ]
-
-        config = types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            temperature=0.7,
-            max_output_tokens=2000,
-            # gemini-2.5-flash по умолчанию тратит часть max_output_tokens на
-            # внутренние "размышления"; при большом размышлении на сам ответ не
-            # остаётся бюджета и он обрывается на полуслове. Отключаем — промпт
-            # жёстко структурирован, chain-of-thought тут не нужен.
-            thinking_config=types.ThinkingConfig(thinking_budget=0),
-            safety_settings=safety_settings,
-        )
-
-        # === Вызов API с retry на сетевые сбои ===
-        max_retries = 3
-        retry_delay = 1  # секунды
-        response = None
-
-        for attempt in range(1, max_retries + 1):
-            try:
-                response = await asyncio.to_thread(
-                    client.models.generate_content,
-                    model=MODEL_NAME,
-                    contents=contents,
-                    config=config,
-                )
-                break  # успех — выходим из цикла
-            except APIError as e:
-                # Разделяем "временные" ошибки (503, 429) и "постоянные" (400, 403)
-                error_code = getattr(e, "code", None) or 0
-                is_transient = error_code in (429, 500, 502, 503, 504)
-
-                if is_transient:
-                    logger.warning(
-                        f"Gemini временная ошибка {error_code} "
-                        f"(попытка {attempt}/{max_retries}): {e}"
-                    )
-                    if attempt == max_retries:
-                        logger.error("Все попытки исчерпаны")
-                        await AlertService.alert_error(
-                            key="gemini_down",
-                            title="Gemini недоступен",
-                            detail=f"Исчерпаны ретраи, код {error_code}: {e}",
-                        )
-                        return _get_fallback_message(lang), False
-                    await asyncio.sleep(retry_delay)
-                    retry_delay *= 2
-                else:
-                    # Постоянная ошибка (400, 403 — что-то не так с запросом)
-                    logger.error(f"Gemini API ошибка (попытка {attempt}): {e}")
-                    await AlertService.alert_error(
-                        key="gemini_permanent",
-                        title="Gemini: постоянная ошибка",
-                        detail=f"Код {error_code}: {e}",
-                    )
-                    return _get_fallback_message(lang), False
-            except Exception as e:
-                # Сетевая ошибка (RemoteProtocolError, timeout, и т.п.) — повторяем
-                logger.warning(
-                    f"Сетевая ошибка Gemini (попытка {attempt}/{max_retries}): "
-                    f"{type(e).__name__}: {e}"
-                )
-                if attempt == max_retries:
-                    logger.error("Все попытки исчерпаны", exc_info=True)
-                    await AlertService.alert_error(
-                        key="gemini_network",
-                        title="Gemini: сетевой сбой",
-                        detail=f"Исчерпаны ретраи: {type(e).__name__}: {e}",
-                    )
-                    return _get_fallback_message(lang), False
-                await asyncio.sleep(retry_delay)
-                retry_delay *= 2  # экспоненциальная задержка: 1, 2, 4
-
-        if response is None:
-            return _get_fallback_message(lang), False
-
-        # Защита от обрыва на полуслове: если модель упёрлась в лимит токенов —
-        # лучше отдать fallback, чем показать незаконченную фразу.
-        finish_reason = None
+        generated = None
         try:
-            finish_reason = response.candidates[0].finish_reason
-        except (AttributeError, IndexError, TypeError):
-            pass
-        if finish_reason == types.FinishReason.MAX_TOKENS:
-            logger.warning(f"Gemini ответ обрезан по лимиту токенов для {user_id}")
-            await AlertService.alert_error(
-                key="gemini_truncated",
-                title="Gemini: ответ обрезан",
-                detail="finish_reason=MAX_TOKENS — показан fallback вместо обрыва",
-            )
-            return _get_fallback_message(lang), False
+            generated = await _generate(contents, user_id)
+        finally:
+            # И при сбое, и при неожиданной ошибке или отмене запроса бронь снимаем.
+            async with async_session() as session:
+                if generated is None:
+                    await session.execute(delete(AIRequest).where(AIRequest.id == request_id))
+                else:
+                    await session.execute(
+                        update(AIRequest)
+                        .where(AIRequest.id == request_id)
+                        .values(response_text=generated[0][:2000], is_crisis=generated[1])
+                    )
+                await session.commit()
+        _, remaining = await AIPastorService.can_make_request(user_id, tz)
+        if generated is None:
+            return AskResult(answer=None, is_crisis=False, remaining=remaining)
+        answer, is_crisis = generated
+        logger.info("AI ответ для %s: crisis=%s, длина=%s", user_id, is_crisis, len(answer))
+        return AskResult(answer=answer, is_crisis=is_crisis, remaining=remaining)
 
-        if not response.text:
-            logger.warning(f"Gemini вернул пустой ответ для {user_id}")
-            return _get_fallback_message(lang), False
 
-        full_text = response.text.strip()
+async def _reserve(user_id: int, text: str, lang: str, tz: str) -> int:
+    """Бронь попытки одной условной вставкой — без гонки между параллельными запросами.
 
-        # Парсим маркер [CRISIS] или [NORMAL]
-        is_crisis = "[CRISIS]" in full_text
-        clean_text = (
-            full_text
-            .replace("[CRISIS]", "")
-            .replace("[NORMAL]", "")
-            .strip()
+    shortcut: бронь остаётся только при падении процесса и тратит попытку, чистится сроком
+    хранения; при жалобах — удалять брони старше 5 минут в _maintenance.
+    """
+    used = select(func.count()).select_from(AIRequest).where(*_today(user_id, tz))
+    row = select(
+        literal(user_id),
+        literal(text[:2000]),
+        literal(""),
+        literal(lang),
+        literal(False),
+        literal(utcnow()),
+    ).where(used.scalar_subquery() < DAILY_LIMIT)
+    stmt = (
+        insert(AIRequest)
+        .from_select(
+            ["user_id", "request_text", "response_text", "lang", "is_crisis", "created_at"], row
         )
-
-        # Сохраняем в БД
-        async with async_session() as session:
-            entry = AIRequest(
-                user_id=user_id,
-                request_text=user_message[:2000],
-                response_text=clean_text[:2000],
-                lang=lang,
-                is_crisis=is_crisis,
-            )
-            session.add(entry)
-            await session.commit()
-
-        logger.info(
-            f"AI ответ для {user_id}: crisis={is_crisis}, "
-            f"длина={len(clean_text)} символов"
-        )
-
-        return clean_text, is_crisis
+        .returning(AIRequest.id)
+    )
+    async with async_session() as session:
+        new_id = (await session.execute(stmt)).scalar_one_or_none()
+        if new_id is None:
+            raise LimitExceeded(DAILY_LIMIT)
+        await session.commit()
+    return int(new_id)

@@ -1,206 +1,19 @@
-from config import DEFAULT_LANG
+"""Платежи Telegram Stars: счёт выставляет Mini App (POST /api/donate/stars-invoice), платёж приходит боту."""
+
 import html
 import logging
 
-from aiogram import Router, F, Bot
-from aiogram.fsm.context import FSMContext
-from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message, PreCheckoutQuery, LabeledPrice
+from aiogram import Bot, F, Router
+from aiogram.types import Message, PreCheckoutQuery
 
-from config import ADMIN_IDS, DONATE_STARS_MIN, DONATE_STARS_MAX, DONATE_BIZUM_PHONE
-from services.user_service import UserService
+from config import ADMIN_IDS, DEFAULT_LANG
 from services.donate_service import DonateService
 from services.i18n import t
-from services.timezones import SPAIN_ZONES
-from keyboards.donate import (
-    donate_main_keyboard,
-    donate_monobank_keyboard,
-    donate_bizum_keyboard,
-    donate_stars_keyboard,
-    donate_where_keyboard,
-    donate_cancel_keyboard,
-)
+from services.user_service import UserService
 
 logger = logging.getLogger(__name__)
+
 router = Router()
-
-
-# ============ FSM-состояния ============
-
-class DonateState(StatesGroup):
-    waiting_for_amount = State()
-
-
-# ============ Главный экран — сразу способы оплаты ============
-
-@router.callback_query(F.data == "donate")
-async def show_donate(callback: CallbackQuery, state: FSMContext):
-    """Показать экран доната со способами оплаты (без промежуточного выбора региона)."""
-    # Сбрасываем FSM если юзер вернулся назад из ввода суммы
-    await state.clear()
-
-    user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else DEFAULT_LANG
-    in_spain = bool(user and user.timezone in SPAIN_ZONES)
-
-    await callback.message.edit_text(
-        t("donate.title", lang),
-        reply_markup=donate_main_keyboard(lang, in_spain=in_spain)
-    )
-    await callback.answer()
-
-
-# ============ Экран Monobank — банка ============
-
-@router.callback_query(F.data == "donate:monobank")
-async def show_monobank(callback: CallbackQuery):
-    """Показать детали банки Monobank."""
-    user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else DEFAULT_LANG
-
-    await callback.message.edit_text(
-        t("donate.monobank_info", lang),
-        reply_markup=donate_monobank_keyboard(lang),
-        parse_mode="HTML"
-    )
-    await callback.answer()
-
-
-# ============ Экран Bizum — реквизиты ============
-
-@router.callback_query(F.data == "donate:bizum")
-async def show_bizum(callback: CallbackQuery):
-    """Показать реквизиты Bizum (номер телефона)."""
-    user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else "es"
-
-    await callback.message.edit_text(
-        t("donate.bizum_info", lang, phone=DONATE_BIZUM_PHONE),
-        reply_markup=donate_bizum_keyboard(lang),
-        parse_mode="HTML"
-    )
-    await callback.answer()
-
-
-# ============ Назад к главному экрану доната (из Stars / Where) ============
-
-@router.callback_query(F.data == "donate:back_to_main")
-async def back_to_donate_main(callback: CallbackQuery, state: FSMContext):
-    """Вернуться к главному экрану доната (способы зависят от языка/таймзоны)."""
-    await state.set_state(None)  # Сбрасываем FSM состояние, но сохраняем data
-
-    user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else DEFAULT_LANG
-    in_spain = bool(user and user.timezone in SPAIN_ZONES)
-
-    await callback.message.edit_text(
-        t("donate.title", lang),
-        reply_markup=donate_main_keyboard(lang, in_spain=in_spain)
-    )
-    await callback.answer()
-
-
-# ============ Экран выбора суммы Stars ============
-
-@router.callback_query(F.data == "donate:stars")
-async def show_stars_presets(callback: CallbackQuery):
-    """Показать пресеты для Telegram Stars."""
-    user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else DEFAULT_LANG
-
-    await callback.message.edit_text(
-        t("donate.choose_amount", lang),
-        reply_markup=donate_stars_keyboard(lang)
-    )
-    await callback.answer()
-
-
-# ============ Оплата по пресету ============
-
-@router.callback_query(F.data.startswith("donate:pay:"))
-async def send_stars_invoice(callback: CallbackQuery, bot: Bot):
-    """Создать Invoice на выбранное количество звёзд."""
-    amount = int(callback.data.split(":")[2])
-    user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else DEFAULT_LANG
-
-    await _send_invoice(bot, callback.from_user.id, amount, lang)
-    await callback.answer()
-
-
-# ============ Произвольная сумма — начало FSM ============
-
-@router.callback_query(F.data == "donate:custom")
-async def start_custom_amount(callback: CallbackQuery, state: FSMContext):
-    """Запросить произвольную сумму звёзд."""
-    user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else DEFAULT_LANG
-
-    await state.set_state(DonateState.waiting_for_amount)
-
-    await callback.message.edit_text(
-        t("donate.enter_amount", lang, min=DONATE_STARS_MIN, max=DONATE_STARS_MAX),
-        reply_markup=donate_cancel_keyboard(lang)
-    )
-    await callback.answer()
-
-
-# ============ Произвольная сумма — отмена ============
-
-@router.callback_query(F.data == "donate:cancel_custom")
-async def cancel_custom_amount(callback: CallbackQuery, state: FSMContext):
-    """Отменить ввод произвольной суммы, вернуться к выбору."""
-    await state.set_state(None)  # Сбрасываем FSM, но сохраняем data (region)
-
-    user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else DEFAULT_LANG
-
-    await callback.message.edit_text(
-        t("donate.choose_amount", lang),
-        reply_markup=donate_stars_keyboard(lang)
-    )
-    await callback.answer()
-
-
-# ============ Произвольная сумма — получение числа ============
-
-@router.message(DonateState.waiting_for_amount)
-async def receive_custom_amount(message: Message, state: FSMContext, bot: Bot):
-    """Получить число от юзера и создать Invoice."""
-    user = await UserService.get(message.from_user.id)
-    lang = user.lang if user else DEFAULT_LANG
-
-    text = (message.text or "").strip()
-
-    # Проверяем, что это целое число в допустимом диапазоне
-    try:
-        amount = int(text)
-        if amount < DONATE_STARS_MIN or amount > DONATE_STARS_MAX:
-            raise ValueError
-    except ValueError:
-        await message.answer(
-            t("donate.invalid_amount", lang, min=DONATE_STARS_MIN, max=DONATE_STARS_MAX)
-        )
-        return  # Остаёмся в FSM — ждём корректного ввода
-
-    # Выходим из FSM и отправляем Invoice
-    await state.set_state(None)  # Сбрасываем FSM, но сохраняем data (region)
-    await _send_invoice(bot, message.from_user.id, amount, lang)
-
-
-# ============ Экран «Куда идут средства» ============
-
-@router.callback_query(F.data == "donate:where")
-async def show_where_funds_go(callback: CallbackQuery):
-    """Показать информацию о том, куда идут средства."""
-    user = await UserService.get(callback.from_user.id)
-    lang = user.lang if user else DEFAULT_LANG
-
-    await callback.message.edit_text(
-        t("donate.where_title", lang),
-        reply_markup=donate_where_keyboard(lang)
-    )
-    await callback.answer()
 
 
 # ============ Telegram Payments — pre_checkout ============
@@ -241,21 +54,6 @@ async def process_successful_payment(message: Message, bot: Bot):
 
     # Уведомляем админа
     await _notify_admin_donation(bot, message.from_user, amount)
-
-
-# ============ Вспомогательные функции ============
-
-async def _send_invoice(bot: Bot, chat_id: int, amount: int, lang: str):
-    """Отправить Invoice на оплату через Telegram Stars."""
-    await bot.send_invoice(
-        chat_id=chat_id,
-        title=t("donate.invoice_title", lang),
-        description=t("donate.invoice_description", lang, amount=amount),
-        payload=f"donate_{chat_id}_{amount}",
-        currency="XTR",
-        prices=[LabeledPrice(label="Stars", amount=amount)],
-        provider_token="",
-    )
 
 
 async def _notify_admin_donation(bot: Bot, tg_user, amount: int):

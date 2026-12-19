@@ -87,7 +87,7 @@ def t_list(key: str, lang: str = DEFAULT_LANG) -> list:
     return data if isinstance(data, list) else []
 
 def export_app_strings(lang: str) -> dict[str, str]:
-    """Плоский словарь строк Mini App: ветки `app` и `faq` → "app.tabs.home": "...".
+    """Плоский словарь строк Mini App: ветки `app`, `faq`, `counter`, `pray.counter`, `translation_names` → "app.tabs.home": "...".
 
     Нестроковые листья пропускаются; неподдерживаемый язык → DEFAULT_LANG.
     """
@@ -103,6 +103,10 @@ def export_app_strings(lang: str) -> dict[str, str]:
         elif isinstance(node, str):
             out[prefix] = node
 
-    for root in ("app", "faq"):
+    for root in ("app", "faq", "counter"):
         walk(root, data.get(root))
+    # тексты молитвенного счётчика (онбординг, вехи) берём у бота, без копий
+    walk("pray.counter", (data.get("pray") or {}).get("counter"))
+    # в локалях названия лежат в settings.translation_names, API ссылается на translation_names.*
+    walk("translation_names", (data.get("settings") or {}).get("translation_names"))
     return out

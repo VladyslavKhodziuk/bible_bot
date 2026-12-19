@@ -8,6 +8,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 _IMMUTABLE = "public, max-age=31536000, immutable"
 _NO_CACHE = "no-cache"
+# Картинки из public/ без хеша в имени: сутки, а не навсегда (аудит этапа 7, PERF-2).
+_DAY = "public, max-age=86400"
+# Укрепление (аудит этапа 7, SEC-1). X-Frame-Options нельзя: Telegram Web открывает в iframe.
+_HARDENING = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
 
 
 def _safe_file(root: Path, rel: str) -> Path | None:
@@ -32,7 +39,7 @@ def mount_static(app: FastAPI, static_dir: Path) -> None:
         file = _safe_file(assets, path)
         if file is None:
             raise StarletteHTTPException(404)
-        return FileResponse(file, headers={"Cache-Control": _IMMUTABLE})
+        return FileResponse(file, headers={"Cache-Control": _IMMUTABLE, **_HARDENING})
 
     def spa_fallback(request: Request) -> Response | None:
         """Ответ на неизвестный GET/HEAD вне /api и /assets; None — оставить JSON 404."""
@@ -42,6 +49,7 @@ def mount_static(app: FastAPI, static_dir: Path) -> None:
         if path == "/api" or path.startswith(("/api/", "/assets/")):
             return None
         file = _safe_file(root, path.lstrip("/")) or index
-        return FileResponse(file, headers={"Cache-Control": _NO_CACHE})
+        cache = _NO_CACHE if file == index else _DAY
+        return FileResponse(file, headers={"Cache-Control": cache, **_HARDENING})
 
     app.state.spa_fallback = spa_fallback

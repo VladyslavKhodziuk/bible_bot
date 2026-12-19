@@ -9,7 +9,8 @@ venv/
 .venv/
 .idea/
 .vscode/.env
-.claude/
+.claude/*
+!.claude/settings.json
 data/*.log
 scripts/_cache/
 
@@ -29,3 +30,6 @@ webapp/node_modules
 webapp/dist
 webapp/playwright-report
 webapp/test-results
+
+# исходники картинок (в сборку идут webp из webapp/public/img)
+webapp/assets-src/

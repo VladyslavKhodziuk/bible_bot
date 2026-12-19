@@ -53,13 +53,19 @@ async def test_throttle_returns_429(
 ) -> None:
     monkeypatch.setattr("services.analytics_service.THROTTLE_MAX_EVENTS", 2)
     h = auth_header(6)
-    assert (await client.get("/api/me", headers=h)).status_code == 200
-    assert (await client.get("/api/me", headers=h)).status_code == 200
-    r = await client.get("/api/me", headers=h)
+    body = {"translation": "ru_synodal"}
+    for _ in range(6):  # чтение /me и закладок не троттлится
+        assert (await client.get("/api/me", headers=h)).status_code == 200
+        assert (await client.get("/api/bookmarks", headers=h)).status_code == 200
+    assert (await client.patch("/api/me/settings", json=body, headers=h)).status_code == 200
+    assert (await client.patch("/api/me/settings", json=body, headers=h)).status_code == 200
+    r = await client.patch("/api/me/settings", json=body, headers=h)
     assert r.status_code == 429
     assert r.json() == {"error": "throttled"}
     assert AnalyticsService._by_kind["throttled"] == 1
-    assert AnalyticsService._by_category["api:me"] == 2
+    # запись закладки делит тот же лимит
+    r = await client.post("/api/bookmarks", json={}, headers=h)
+    assert r.status_code == 429
     # другой пользователь не затронут
     assert (await client.get("/api/me", headers=auth_header(7))).status_code == 200
 

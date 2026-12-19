@@ -67,7 +67,7 @@ export function signInitData(user: object, authDate: number): string {
 // gets its own user and the two projects never share (or overwrite) user state.
 const USER_IDS: Record<ThemeName, number> = { light: 42, dark: 43 }
 
-type Options = { themeName: ThemeName }
+type Options = { themeName: ThemeName; userOffset: number; langCode: string }
 type Fixtures = {
   theme: (typeof THEMES)[ThemeName]
   /** Page with the Telegram mock installed; `/` navigations carry the launch params. */
@@ -78,6 +78,10 @@ type Fixtures = {
 
 export const test = base.extend<Options & Fixtures>({
   themeName: ['light', { option: true }],
+  // Specs run in parallel: a spec with its own counters/throttle bucket needs its own user.
+  userOffset: [0, { option: true }],
+  // Telegram language_code of the user; it picks the UI language on first visit.
+  langCode: ['uk', { option: true }],
   theme: async ({ themeName }, use) => {
     await use(THEMES[themeName])
   },
@@ -85,10 +89,10 @@ export const test = base.extend<Options & Fixtures>({
   problems: async ({}, use) => {
     await use([])
   },
-  tgPage: async ({ page, theme, themeName, problems }, use) => {
+  tgPage: async ({ page, theme, themeName, userOffset, langCode, problems }, use) => {
     const launch = new URLSearchParams({
       tgWebAppData: signInitData(
-        { id: USER_IDS[themeName], first_name: 'Анна', language_code: 'uk' },
+        { id: USER_IDS[themeName] + userOffset, first_name: 'Анна', language_code: langCode },
         Math.floor(Date.now() / 1000),
       ),
       tgWebAppVersion: '8.0',
@@ -104,9 +108,11 @@ export const test = base.extend<Options & Fixtures>({
     page.on('console', (m) => {
       if (m.type() === 'error') problems.push(`console: ${m.text()}`)
     })
-    page.on('requestfailed', (r) =>
-      problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`),
-    )
+    page.on('requestfailed', (r) => {
+      // A navigation cancels in-flight loads (images, lists): that is not an app problem.
+      if (r.failure()?.errorText === 'net::ERR_ABORTED') return
+      problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`)
+    })
     page.on('response', (r) => {
       if (new URL(r.url()).pathname.startsWith('/api') && !r.ok()) {
         problems.push(`api ${r.status()}: ${r.url()}`)

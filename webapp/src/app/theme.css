@@ -20,6 +20,24 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Ambient gradient on its own fixed layer: it stays put while the page scrolls. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--ambient);
+  pointer-events: none;
+}
+
+/* Frosted glass for what floats over scrolling content. */
+.tabbar,
+.reader__bar,
+.pastor__composer {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
 .app {
   display: flex;
   flex-direction: column;
@@ -30,7 +48,7 @@ body {
 
 .app__content {
   flex: 1;
-  padding: var(--space-5) var(--space-4) calc(var(--tap-min) + 2 * var(--space-4));
+  padding: var(--space-5) var(--space-4) calc(var(--tabbar-space) + var(--space-4));
 }
 
 .screen h1 {
@@ -40,39 +58,72 @@ body {
   line-height: 1.2;
 }
 
+/* Floating pill tab bar. --tabbar-space = how much of the screen bottom it covers;
+   the content padding, the reader bar and the pastor composer sit above it. */
+:root {
+  --tabbar-h: 60px;
+  --tabbar-gap: var(--space-3);
+  --tabbar-space: calc(var(--tabbar-h) + var(--tabbar-gap) + env(safe-area-inset-bottom));
+}
+
 .tabbar {
   position: fixed;
-  inset: auto 0 0 0;
+  left: var(--tabbar-gap);
+  right: var(--tabbar-gap);
+  bottom: calc(var(--tabbar-gap) + env(safe-area-inset-bottom));
+  z-index: 10;
   display: flex;
-  justify-content: space-around;
-  max-width: 640px;
+  max-width: calc(640px - 2 * var(--tabbar-gap));
+  height: var(--tabbar-h);
   margin: 0 auto;
-  padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom));
+  padding: var(--space-1);
   background: var(--color-surface);
-  border-top: 1px solid var(--color-border);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 0.14),
+    0 1px 3px rgb(0 0 0 / 0.08);
 }
 
 .tabbar__item {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   min-height: var(--tap-min);
-  padding: var(--space-1) 0;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+  font-size: 0.6875rem;
+  line-height: 1.2;
   text-decoration: none;
+  transition: background-color 0.15s;
+}
+
+.tabbar__item span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .tabbar__item[aria-current='page'] {
-  color: var(--color-accent);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
   font-weight: 600;
 }
 
 .tabbar__item:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
+}
+
+/* Без этого ссылки берут синий браузера: в тёмной теме контраст 1,4:1 (аудит A11Y-4). */
+a {
+  color: var(--color-accent);
+}
+
+.tap {
+  min-height: var(--tap-min);
 }
