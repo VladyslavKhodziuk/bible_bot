@@ -1,0 +1,127 @@
+.plans,
+.plan-detail,
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.plans h2,
+.plan-detail h2,
+.progress h2 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-lg);
+}
+
+.plans__list,
+.plan-detail__days,
+.progress__readings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.plan-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2);
+  color: inherit;
+  text-decoration: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.plan-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-card__body progress,
+.progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--color-accent);
+}
+
+/* Gradient is the placeholder while the photo loads or when the file is missing. */
+.plan-cover {
+  flex: none;
+  width: 72px;
+  height: 54px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--brand-indigo), var(--brand-mauve));
+}
+
+.plan-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.plan-cover--wide {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  max-height: 220px;
+  border-radius: var(--radius-md);
+}
+
+.plans__filters {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  border-color: var(--color-accent);
+}
+
+.plans__btn {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+}
+
+.plans__btn:disabled {
+  opacity: 0.6;
+}
+
+.plans__btn--danger {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--color-border);
+}
+
+.progress__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+}

@@ -1,10 +1,14 @@
-import { useT } from '../i18n/useT'
+import { Route, Routes } from 'react-router-dom'
+import { PlanDetail } from './plans/PlanDetail'
+import { PlansHome } from './plans/PlansHome'
+import { ProgressScreen } from './plans/ProgressScreen'
 
 export function Plans() {
-  const t = useT()
   return (
-    <section className="screen">
-      <h1>{t('app.tabs.plans')}</h1>
-    </section>
+    <Routes>
+      <Route index element={<PlansHome />} />
+      <Route path="progress/:id" element={<ProgressScreen />} />
+      <Route path=":planId" element={<PlanDetail />} />
+    </Routes>
   )
 }
