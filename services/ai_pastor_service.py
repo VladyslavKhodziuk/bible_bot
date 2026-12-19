@@ -446,17 +446,21 @@ class AIPastorService:
             contents.append(types.Content(role="model", parts=[types.Part(text=req.response_text)]))
         contents.append(types.Content(role="user", parts=[types.Part(text=text)]))
 
-        generated = await _generate(contents, user_id)
-        async with async_session() as session:
-            if generated is None:
-                await session.execute(delete(AIRequest).where(AIRequest.id == request_id))
-            else:
-                await session.execute(
-                    update(AIRequest)
-                    .where(AIRequest.id == request_id)
-                    .values(response_text=generated[0][:2000], is_crisis=generated[1])
-                )
-            await session.commit()
+        generated = None
+        try:
+            generated = await _generate(contents, user_id)
+        finally:
+            # И при сбое, и при неожиданной ошибке или отмене запроса бронь снимаем.
+            async with async_session() as session:
+                if generated is None:
+                    await session.execute(delete(AIRequest).where(AIRequest.id == request_id))
+                else:
+                    await session.execute(
+                        update(AIRequest)
+                        .where(AIRequest.id == request_id)
+                        .values(response_text=generated[0][:2000], is_crisis=generated[1])
+                    )
+                await session.commit()
         _, remaining = await AIPastorService.can_make_request(user_id, tz)
         if generated is None:
             return AskResult(answer=None, is_crisis=False, remaining=remaining)
@@ -468,7 +472,7 @@ class AIPastorService:
 async def _reserve(user_id: int, text: str, lang: str, tz: str) -> int:
     """Бронь попытки одной условной вставкой — без гонки между параллельными запросами.
 
-    shortcut: бронь остаётся при падении процесса и тратит попытку, чистится сроком
+    shortcut: бронь остаётся только при падении процесса и тратит попытку, чистится сроком
     хранения; при жалобах — удалять брони старше 5 минут в _maintenance.
     """
     used = select(func.count()).select_from(AIRequest).where(*_today(user_id, tz))

@@ -214,3 +214,31 @@ async def test_cleanup_old_requests() -> None:
     await _add(svc.utcnow())
     assert await AIPastorService.cleanup_old_requests() == 1
     assert await _count() == 1
+
+
+async def test_unexpected_error_returns_attempt(monkeypatch, alerts) -> None:
+    async def boom(contents: Any, user_id: int) -> None:
+        raise RuntimeError("alert failed")
+
+    monkeypatch.setattr(svc, "_generate", boom)
+    with pytest.raises(RuntimeError):
+        await AIPastorService.ask(U, SECRET, "ru", TZ)
+    assert await _count() == 0
+
+
+async def test_cancelled_request_returns_attempt(monkeypatch, alerts) -> None:
+    async def hang(contents: Any, user_id: int) -> None:
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(svc, "_generate", hang)
+    task = asyncio.create_task(AIPastorService.ask(U, SECRET, "ru", TZ))
+    await asyncio.sleep(0.1)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert await _count() == 0
+
+
+def test_tests_never_reach_google() -> None:
+    with pytest.raises(RuntimeError, match="Gemini"):
+        svc.get_client().models.generate_content(model="m", contents=[], config=None)

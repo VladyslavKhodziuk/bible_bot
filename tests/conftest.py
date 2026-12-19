@@ -22,9 +22,24 @@ os.environ["ADMIN_IDS"] = "1"
 import pytest  # noqa: E402
 
 import models  # noqa: E402,F401  (регистрирует таблицы в Base.metadata)
+import services.ai_pastor_service as ai_pastor_service  # noqa: E402
 from database import Base, engine  # noqa: E402
 from services.analytics_service import AnalyticsService  # noqa: E402
 from services.user_service import _update_cache  # noqa: E402
+
+
+class _NoGemini:
+    """Клиент Gemini по умолчанию в тестах: ни одного запроса к Google (подменяйте `_client`)."""
+
+    class models:  # noqa: N801
+        @staticmethod
+        def generate_content(**_: object) -> None:
+            raise RuntimeError(
+                "Gemini недоступен в тестах: подмените services.ai_pastor_service._client"
+            )
+
+
+ai_pastor_service._client = _NoGemini()
 
 
 def _reset_in_memory_state() -> None:
