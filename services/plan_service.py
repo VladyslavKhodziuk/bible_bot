@@ -4,10 +4,12 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import yaml
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, update
+from sqlalchemy.exc import IntegrityError
 
 from database import async_session
 from models import PlanProgress
+from services.errors import Conflict, LimitExceeded, NotFound
 from services.timezones import local_today
 from timeutils import utcnow
 
@@ -15,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 # Путь к папке с планами
 PLANS_DIR = Path(__file__).parent.parent / "data" / "plans"
+
+# Сколько планов пользователь может вести одновременно.
+MAX_ACTIVE_PLANS = 3
 
 
 class PlanService:
@@ -107,36 +112,91 @@ class PlanService:
     # ============ Работа с прогрессом юзера ============
 
     @staticmethod
-    async def get_active(user_id: int) -> PlanProgress | None:
-        """Получить активный план юзера (если есть)."""
-        async with async_session() as session:
-            result = await session.execute(
-                select(PlanProgress).where(
-                    PlanProgress.user_id == user_id,
-                    PlanProgress.status == "active",
-                )
-            )
-            return result.scalar_one_or_none()
+    def _active_query(user_id: int, progress_id: int | None = None):
+        """Выборка активных планов юзера, тронутый последним — первым.
+
+        progress_id=None — «текущий» план (его берёт бот); число — именно этот план,
+        но только если он принадлежит юзеру (чужой id просто ничего не найдёт).
+        """
+        q = select(PlanProgress).where(
+            PlanProgress.user_id == user_id, PlanProgress.status == "active"
+        )
+        if progress_id is not None:
+            q = q.where(PlanProgress.id == progress_id)
+        return q.order_by(PlanProgress.updated_at.desc(), PlanProgress.id.desc())
 
     @staticmethod
-    async def activate(user_id: int, plan_id: str) -> PlanProgress:
-        """Активировать план для юзера. Если уже есть активный — старый помечается abandoned."""
+    async def _load_active(session, user_id: int, progress_id: int | None) -> PlanProgress | None:
+        """Один активный план в открытой сессии (для правок): текущий или по id владельца."""
+        result = await session.execute(PlanService._active_query(user_id, progress_id).limit(1))
+        return result.scalars().first()
+
+    @staticmethod
+    async def _one_active(user_id: int, progress_id: int | None) -> PlanProgress | None:
         async with async_session() as session:
-            # Деактивируем все предыдущие активные планы
-            result = await session.execute(
+            return await PlanService._load_active(session, user_id, progress_id)
+
+    @staticmethod
+    async def list_active(user_id: int) -> list[PlanProgress]:
+        """Активные планы юзера (до MAX_ACTIVE_PLANS), тронутый последним — первым."""
+        async with async_session() as session:
+            result = await session.execute(PlanService._active_query(user_id))
+            return list(result.scalars().all())
+
+    @staticmethod
+    async def get_active(user_id: int) -> PlanProgress | None:
+        """«Текущий» активный план: тронутый последним. Бот до этапа 8 работает с ним."""
+        async with async_session() as session:
+            result = await session.execute(PlanService._active_query(user_id).limit(1))
+            return result.scalars().first()
+
+    @staticmethod
+    async def get_progress(user_id: int, progress_id: int) -> PlanProgress | None:
+        """План юзера по id в любом статусе; чужой или несуществующий — None."""
+        async with async_session() as session:
+            return await session.scalar(
                 select(PlanProgress).where(
+                    PlanProgress.id == progress_id, PlanProgress.user_id == user_id
+                )
+            )
+
+    @staticmethod
+    async def touch(user_id: int, progress_id: int) -> bool:
+        """Отметить «касание» плана (он станет текущим). False — план не найден."""
+        async with async_session() as session:
+            result = await session.execute(
+                update(PlanProgress)
+                .where(
+                    PlanProgress.id == progress_id,
                     PlanProgress.user_id == user_id,
                     PlanProgress.status == "active",
                 )
+                .values(updated_at=utcnow())
             )
-            for old in result.scalars().all():
-                old.status = "abandoned"
+            await session.commit()
+            return result.rowcount > 0
 
-            # Создаём новый
+    @classmethod
+    async def activate(cls, user_id: int, plan_id: str) -> PlanProgress:
+        """Запустить план. Остальные активные планы не трогает.
+
+        NotFound — нет такого плана; Conflict — этот план уже идёт;
+        LimitExceeded — уже MAX_ACTIVE_PLANS активных.
+        """
+        if plan_id not in cls._plans:
+            raise NotFound
+        async with async_session() as session:
+            active = (await session.execute(cls._active_query(user_id))).scalars().all()
+            if any(p.plan_id == plan_id for p in active):
+                raise Conflict
+            if len(active) >= MAX_ACTIVE_PLANS:
+                raise LimitExceeded(MAX_ACTIVE_PLANS)
+            now = utcnow()
             new_progress = PlanProgress(
                 user_id=user_id,
                 plan_id=plan_id,
-                started_at=utcnow(),
+                started_at=now,
+                updated_at=now,
                 current_day=1,
                 completed_days="[]",
                 status="active",
@@ -144,29 +204,30 @@ class PlanService:
                 notification_time="19:00",
             )
             session.add(new_progress)
-            await session.commit()
+            try:
+                await session.commit()
+            except IntegrityError:  # гонка двух запусков: сработал уникальный индекс
+                await session.rollback()
+                raise Conflict from None
             await session.refresh(new_progress)
 
         logger.info(f"План активирован: user={user_id}, plan={plan_id}")
         return new_progress
 
     @staticmethod
-    async def abandon(user_id: int) -> bool:
-        """Отказаться от активного плана. True если был активный."""
+    async def abandon(user_id: int, progress_id: int | None = None) -> bool:
+        """Отказаться от плана (текущего, если progress_id не задан). True если был."""
         async with async_session() as session:
-            result = await session.execute(
-                select(PlanProgress).where(
-                    PlanProgress.user_id == user_id,
-                    PlanProgress.status == "active",
-                )
-            )
-            progress = result.scalar_one_or_none()
+            progress = (
+                await session.execute(PlanService._active_query(user_id, progress_id).limit(1))
+            ).scalars().first()
             if not progress:
                 return False
             progress.status = "abandoned"
+            progress.updated_at = utcnow()
             await session.commit()
 
-        logger.info(f"План отменён: user={user_id}")
+        logger.info(f"План отменён: user={user_id}, id={progress.id}")
         return True
 
     # Пороги вех прогресса (в процентах), о которых поздравляем при пересечении.
@@ -174,11 +235,12 @@ class PlanService:
 
     @staticmethod
     async def mark_day_complete(
-        user_id: int, today: date | None = None
+        user_id: int, today: date | None = None, progress_id: int | None = None
     ) -> tuple[str, int, int, int | None]:
         """
         Отметить текущий день плана как прочитанный.
 
+        ``progress_id`` — какой план (None — текущий, как у бота; чужой id → "no_active").
         ``today`` — «сегодня» в часовом поясе пользователя. Если не передан,
         берётся серверная дата (fallback); вызывающий код в хендлерах должен
         передавать ``local_today(user.timezone)``, чтобы день плана и стрик
@@ -197,13 +259,9 @@ class PlanService:
             today = date.today()
 
         async with async_session() as session:
-            result = await session.execute(
-                select(PlanProgress).where(
-                    PlanProgress.user_id == user_id,
-                    PlanProgress.status == "active",
-                    )
-            )
-            progress = result.scalar_one_or_none()
+            progress = (
+                await session.execute(PlanService._active_query(user_id, progress_id).limit(1))
+            ).scalars().first()
             if not progress:
                 return "no_active", 0, 0, None
 
@@ -227,6 +285,7 @@ class PlanService:
 
             # Обновляем дату последнего отметки
             progress.last_completion_date = today
+            progress.updated_at = utcnow()
             # Сбрасываем индекс чтения для следующего дня
             progress.current_reading_idx = 0
 
@@ -267,9 +326,9 @@ class PlanService:
         return max(crossed) if crossed else None
 
     @staticmethod
-    async def get_completed_days(user_id: int) -> list[int]:
-        """Получить список дней, отмеченных как прочитанные."""
-        progress = await PlanService.get_active(user_id)
+    async def get_completed_days(user_id: int, progress_id: int | None = None) -> list[int]:
+        """Дни, отмеченные как прочитанные (текущего плана, если progress_id не задан)."""
+        progress = await PlanService._one_active(user_id, progress_id)
         if not progress:
             return []
         try:
@@ -278,40 +337,45 @@ class PlanService:
             return []
 
     @staticmethod
-    async def set_notification_time(user_id: int, time_str: str) -> bool:
+    async def set_notification_time(
+        user_id: int, time_str: str, progress_id: int | None = None
+    ) -> bool:
         """Установить время уведомления плана. Формат: HH:MM"""
         async with async_session() as session:
-            result = await session.execute(
-                select(PlanProgress).where(
-                    PlanProgress.user_id == user_id,
-                    PlanProgress.status == "active",
-                )
-            )
-            progress = result.scalar_one_or_none()
+            progress = await PlanService._load_active(session, user_id, progress_id)
             if not progress:
                 return False
             progress.notification_time = time_str
             progress.notification_enabled = True
+            progress.updated_at = utcnow()
             await session.commit()
         logger.info(f"Время уведомления плана установлено: user={user_id}, time={time_str}")
         return True
 
     @staticmethod
-    async def toggle_notification(user_id: int, enabled: bool) -> bool:
-        """Включить/выключить уведомления плана."""
+    async def toggle_notification(
+        user_id: int, enabled: bool, progress_id: int | None = None
+    ) -> bool:
+        """Включить/выключить уведомления плана (текущего, если progress_id не задан)."""
         async with async_session() as session:
-            result = await session.execute(
-                select(PlanProgress).where(
-                    PlanProgress.user_id == user_id,
-                    PlanProgress.status == "active",
-                )
-            )
-            progress = result.scalar_one_or_none()
+            progress = await PlanService._load_active(session, user_id, progress_id)
             if not progress:
                 return False
             progress.notification_enabled = enabled
+            progress.updated_at = utcnow()
             await session.commit()
         return True
+
+    @staticmethod
+    async def disable_all_notifications(user_id: int) -> None:
+        """Выключить пуши всех планов юзера (заблокировал бота / удалил аккаунт)."""
+        async with async_session() as session:
+            await session.execute(
+                update(PlanProgress)
+                .where(PlanProgress.user_id == user_id)
+                .values(notification_enabled=False)
+            )
+            await session.commit()
 
     # ============ Вспомогательные методы ============
 
@@ -348,68 +412,57 @@ class PlanService:
 
 
     @staticmethod
-    async def advance_reading_index(user_id: int) -> int | None:
+    async def advance_reading_index(user_id: int, progress_id: int | None = None) -> int | None:
         """
         Сдвинуть указатель на следующее чтение дня.
         Возвращает новый индекс, или None если активного плана нет.
         """
         async with async_session() as session:
-            result = await session.execute(
-                select(PlanProgress).where(
-                    PlanProgress.user_id == user_id,
-                    PlanProgress.status == "active",
-                    )
-            )
-            progress = result.scalar_one_or_none()
+            progress = await PlanService._load_active(session, user_id, progress_id)
             if not progress:
                 return None
             progress.current_reading_idx += 1
+            progress.updated_at = utcnow()
             await session.commit()
             return progress.current_reading_idx
 
     @staticmethod
-    async def reset_reading_index(user_id: int) -> None:
+    async def reset_reading_index(user_id: int, progress_id: int | None = None) -> None:
         """Сбросить индекс чтения дня в 0 (когда юзер хочет начать день заново)."""
         async with async_session() as session:
-            result = await session.execute(
-                select(PlanProgress).where(
-                    PlanProgress.user_id == user_id,
-                    PlanProgress.status == "active",
-                    )
-            )
-            progress = result.scalar_one_or_none()
+            progress = await PlanService._load_active(session, user_id, progress_id)
             if not progress:
                 return
             progress.current_reading_idx = 0
+            progress.updated_at = utcnow()
             await session.commit()
 
     @staticmethod
-    async def can_complete_today(user_id: int, today: date | None = None) -> bool:
+    async def can_complete_today(
+        user_id: int, today: date | None = None, progress_id: int | None = None
+    ) -> bool:
         """Можно ли отметить день сегодня (не отмечал ли уже).
 
         ``today`` — дата в зоне пользователя; см. ``mark_day_complete``.
         """
         if today is None:
             today = date.today()
-        progress = await PlanService.get_active(user_id)
+        progress = await PlanService._one_active(user_id, progress_id)
         if not progress:
             return False
         return progress.last_completion_date != today
 
     @staticmethod
-    async def set_reading_index(user_id: int, idx: int) -> None:
-        """Установить позицию чтения внутри дня (для активного плана)."""
+    async def set_reading_index(
+        user_id: int, idx: int, progress_id: int | None = None
+    ) -> None:
+        """Установить позицию чтения внутри дня (для текущего плана)."""
         async with async_session() as session:
-            result = await session.execute(
-                select(PlanProgress).where(
-                    PlanProgress.user_id == user_id,
-                    PlanProgress.status == "active",
-                )
-            )
-            progress = result.scalar_one_or_none()
+            progress = await PlanService._load_active(session, user_id, progress_id)
             if not progress or progress.current_reading_idx == idx:
                 return
             progress.current_reading_idx = idx
+            progress.updated_at = utcnow()
             await session.commit()
 
     @staticmethod
@@ -431,8 +484,8 @@ class PlanService:
     async def resume(user_id: int, progress_id: int) -> bool:
         """Возобновить отложенный план. True — успешно.
 
-        Отказ, если план не принадлежит юзеру / не в статусе abandoned, либо
-        уже есть активный план (одновременно активен только один).
+        Отказ, если план не принадлежит юзеру / не в статусе abandoned, уже активно
+        MAX_ACTIVE_PLANS планов либо такой же план уже идёт.
         """
         async with async_session() as session:
             result = await session.execute(
@@ -446,17 +499,17 @@ class PlanService:
             if not progress:
                 return False
 
-            active_check = await session.execute(
-                select(PlanProgress).where(
-                    PlanProgress.user_id == user_id,
-                    PlanProgress.status == "active",
-                )
-            )
-            if active_check.scalar_one_or_none():
+            active = (await session.execute(PlanService._active_query(user_id))).scalars().all()
+            if len(active) >= MAX_ACTIVE_PLANS or any(p.plan_id == progress.plan_id for p in active):
                 return False
 
             progress.status = "active"
-            await session.commit()
+            progress.updated_at = utcnow()
+            try:
+                await session.commit()
+            except IntegrityError:
+                await session.rollback()
+                return False
         logger.info(f"План возобновлён: user={user_id}, id={progress_id}")
         return True
 

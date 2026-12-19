@@ -6,7 +6,8 @@ from aiogram import Router, F
 from aiogram.types import CallbackQuery
 
 from services.user_service import UserService
-from services.plan_service import PlanService
+from services.plan_service import MAX_ACTIVE_PLANS, PlanService
+from services.errors import Conflict, LimitExceeded
 from services.bible_service import BibleService
 from services.counter_service import CounterService
 from services.counter_display import format_counter_indicator, get_plan_milestone_message
@@ -139,7 +140,14 @@ async def activate_plan(callback: CallbackQuery):
         await callback.answer("⚠️", show_alert=True)
         return
 
-    progress = await PlanService.activate(callback.from_user.id, plan_id)
+    try:
+        progress = await PlanService.activate(callback.from_user.id, plan_id)
+    except LimitExceeded:
+        await callback.answer(t("plan.limit_alert", lang, max=MAX_ACTIVE_PLANS), show_alert=True)
+        return
+    except Conflict:
+        await callback.answer(t("plan.already_active_alert", lang), show_alert=True)
+        return
     logger.info(f"Юзер {callback.from_user.id} активировал план {plan_id}")
 
     await _show_active_plan(callback, progress, lang)

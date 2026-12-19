@@ -61,7 +61,7 @@ async def _unsubscribe(tg_id: int) -> None:
     """Выключить все пуши юзеру, который заблокировал бота или удалил аккаунт."""
     await UserService.set_notifications(tg_id, enabled=False)
     await UserService.set_prayer_notifications(tg_id, enabled=False)
-    await PlanService.toggle_notification(tg_id, False)
+    await PlanService.disable_all_notifications(tg_id)
 
 
 async def _deliver(bot: Bot, tg_id: int, kind: str, context: str, **kwargs) -> None:

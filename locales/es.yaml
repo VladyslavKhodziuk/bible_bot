@@ -714,6 +714,8 @@ plan:
   milestone_25: "🌱 Un cuarto del camino — ¡25%! Sigue así."
   milestone_50: "🔥 Mitad del plan — ¡50%! Bien hecho."
   milestone_75: "💪 ¡Ya 75%! La meta está cerca, no pares."
+  limit_alert: "Puedes seguir hasta {max} planes a la vez. Termina o deja uno primero."
+  already_active_alert: "Este plan ya está en curso."
   nudge: "Llevas {days} días sin leer. No pasa nada — seguimos donde lo dejaste 🙏"
 
   active_title: "{emoji} <b>{name}</b>"
