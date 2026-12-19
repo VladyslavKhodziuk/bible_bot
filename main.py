@@ -6,7 +6,7 @@ from contextlib import suppress
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 
 from api.app import create_app
 from api.server import build_server
@@ -22,6 +22,7 @@ from services.prayer_service import PrayerService
 from services.alert_service import AlertService
 from services.analytics_service import AnalyticsService
 from services import bot_meta
+from services.webapp_link import app_url
 from middlewares.analytics import AnalyticsMiddleware
 
 logging.basicConfig(
@@ -33,12 +34,17 @@ logger = logging.getLogger(__name__)
 
 async def set_bot_commands(bot: Bot):
     """Устанавливает список команд, отображаемых в меню Telegram (синяя кнопка)."""
-    commands = [
-        BotCommand(command="start", description="Iniciar / Почати / Начать"),
-        BotCommand(command="menu", description="Menú / Меню / Меню"),
-        BotCommand(command="help", description="Ayuda / Допомога / Помощь"),
-    ]
+    commands = [BotCommand(command="start", description="Iniciar / Почати / Начать")]
     await bot.set_my_commands(commands)
+
+
+async def setup_menu_button(bot: Bot) -> None:
+    """Кнопка меню слева от поля ввода открывает Mini App у всех пользователей."""
+    url = app_url("/")
+    if url is None:
+        logger.warning("WEBAPP_URL не https — кнопку меню не меняем, у /start и пушей не будет кнопок")
+        return
+    await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Bible Way", web_app=WebAppInfo(url=url)))
 
 
 async def main():
@@ -107,7 +113,8 @@ async def main():
     # не должен мешать боту подняться (start_polling сам переподключится).
     try:
         await set_bot_commands(bot)
-        logger.info("Команды бота установлены")
+        await setup_menu_button(bot)
+        logger.info("Команды и кнопка меню бота установлены")
     except Exception as e:
         logger.warning(f"Не удалось установить команды бота (сеть?): {type(e).__name__}: {e}")
 
