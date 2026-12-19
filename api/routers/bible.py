@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Path, Query, Response
 from pydantic import StringConstraints
 
 from api.auth import current_user
+from api.middleware import throttle
 from api.schemas import (
     BookOut,
     BooksOut,
@@ -57,7 +58,7 @@ async def translations(user: Annotated[User, Depends(current_user)]) -> Translat
     )
 
 
-@router.post("/read")
+@router.post("/read", dependencies=[Depends(throttle)])
 async def read(body: ReadIn, user: Annotated[User, Depends(current_user)]) -> ReadOut:
     _, verses = _chapter(body.translation, body.abbrev, body.chapter)
     if body.verse > len(verses):
@@ -77,7 +78,7 @@ SEARCH_LIMIT = 200
 SearchQ = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
 
 
-@router.get("/search")
+@router.get("/search", dependencies=[Depends(throttle)])
 async def search(
     q: Annotated[SearchQ, Query()],
     user: Annotated[User, Depends(current_user)],

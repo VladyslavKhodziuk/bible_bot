@@ -85,7 +85,7 @@ def create_app(*, static_dir: Path | None = None) -> FastAPI:
     app.add_exception_handler(Exception, _internal)
     app.include_router(health.router, prefix="/api")
     app.include_router(me.router, prefix="/api", dependencies=[Depends(throttle)])
-    app.include_router(bible.router, prefix="/api", dependencies=[Depends(throttle)])
+    app.include_router(bible.router, prefix="/api")
     app.include_router(topics.router, prefix="/api", dependencies=[Depends(throttle)])
     app.include_router(bookmarks.router, prefix="/api", dependencies=[Depends(throttle)])
     app.include_router(i18n.router, prefix="/api")

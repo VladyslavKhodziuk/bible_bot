@@ -167,3 +167,21 @@ async def test_duplicate_bookmarks_on_verse_newest_wins(client: httpx.AsyncClien
         new_id = new.id
     r = await client.get("/api/bible/ru_synodal/gn/1", headers=H)
     assert r.json()["bookmarks"] == {"1": new_id}
+
+
+async def test_reading_is_not_throttled_but_read_mark_and_search_are(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("services.analytics_service.THROTTLE_MAX_EVENTS", 2)
+    for _ in range(6):  # листание глав: чтение не троттлится
+        assert (await client.get("/api/bible/ru_synodal/gn/1", headers=H)).status_code == 200
+    body = {"translation": "ru_synodal", "abbrev": "gn", "chapter": 1}
+    assert (await client.post("/api/bible/read", json=body, headers=H)).status_code == 200
+    assert (await client.post("/api/bible/read", json=body, headers=H)).status_code == 200
+    assert (await client.post("/api/bible/read", json=body, headers=H)).status_code == 429
+    other = auth_header(43, language_code="ru")
+    for _ in range(2):
+        r = await client.get("/api/bible/search", params={"q": "не"}, headers=other)
+        assert r.status_code == 200
+    r = await client.get("/api/bible/search", params={"q": "не"}, headers=other)
+    assert r.status_code == 429
