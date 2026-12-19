@@ -1,7 +1,3 @@
-.tap {
-  min-height: var(--tap-min);
-}
-
 .bible-home {
   display: flex;
   flex-direction: column;

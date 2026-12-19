@@ -302,6 +302,7 @@ app:
     search_min: "Введи минимум 2 символа"
     translation_missing_book: "В этом переводе нет такой книги. Выбери другую."
     counter_progress_toast: "День со Словом засчитан"
+    counter_close: "Закрыть"
     chapters_one: "{count} глава"
     chapters_few: "{count} главы"
     chapters_many: "{count} глав"

@@ -4,6 +4,7 @@ import type { components } from './schema'
 
 type S = components['schemas']
 export type TranslationOut = S['TranslationOut']
+export type TranslationsOut = S['TranslationsOut']
 export type BookOut = S['BookOut']
 export type ChapterOut = S['ChapterOut']
 export type ReadIn = S['ReadIn']
@@ -19,7 +20,7 @@ const chapterOptions = (translation: string, abbrev: string, chapter: number) =>
 export function useTranslations() {
   return useQuery({
     queryKey: ['translations'],
-    queryFn: () => apiFetch<TranslationOut[]>('/api/bible/translations'),
+    queryFn: () => apiFetch<TranslationsOut>('/api/bible/translations'),
     staleTime: Infinity,
   })
 }

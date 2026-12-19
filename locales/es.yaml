@@ -297,6 +297,7 @@ app:
     search_min: "Escribe al menos 2 caracteres"
     translation_missing_book: "Esta traducción no tiene ese libro. Elige otro."
     counter_progress_toast: "Día con la Palabra contado"
+    counter_close: "Cerrar"
     chapters_one: "{count} capítulo"
     chapters_other: "{count} capítulos"
 

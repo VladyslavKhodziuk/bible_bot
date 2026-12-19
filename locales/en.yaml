@@ -295,6 +295,7 @@ app:
     search_min: "Enter at least 2 characters"
     translation_missing_book: "This translation does not have that book. Pick another."
     counter_progress_toast: "Day with the Word counted"
+    counter_close: "Close"
     chapters_one: "{count} chapter"
     chapters_other: "{count} chapters"
 

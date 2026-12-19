@@ -244,6 +244,7 @@ app:
     search_min: "Введи щонайменше 2 символи"
     translation_missing_book: "У цьому перекладі немає такої книги. Обери іншу."
     counter_progress_toast: "День зі Словом зараховано"
+    counter_close: "Закрити"
     chapters_one: "{count} розділ"
     chapters_few: "{count} розділи"
     chapters_many: "{count} розділів"

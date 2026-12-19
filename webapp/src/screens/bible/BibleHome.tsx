@@ -1,33 +1,25 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useBooks, type BookOut } from '../../api/bible'
 import { useBookmarks } from '../../api/bookmarks'
 import { useMe, type MeOut } from '../../api/me'
 import { useTopics } from '../../api/topics'
 import { useT } from '../../i18n/useT'
 import { pluralKey } from './lib/plural'
+import { ScreenError } from './ScreenError'
 import './BibleHome.css'
 
 export function BibleHome() {
   const t = useT()
   const me = useMe()
-  if (me.isError) {
-    // the dictionary needs /api/me, so t() is empty here: plain fallback text
-    return (
-      <section className="screen bible-home" role="alert">
-        <p>{t('app.error.generic') || 'Something went wrong'}</p>
-        <button className="bible-home__btn tap" onClick={() => void me.refetch()}>
-          ↻
-        </button>
-      </section>
-    )
-  }
+  if (me.isError) return <ScreenError message={t('app.error.generic')} onRetry={() => void me.refetch()} />
   if (!me.data) return null
   return <Loaded me={me.data} />
 }
 
 function Loaded({ me }: { me: MeOut }) {
   const t = useT()
+  const notice = (useLocation().state as { notice?: string } | null)?.notice
   const books = useBooks(me.translation).data ?? []
   const topics = useTopics().data ?? []
   const bookmarks = useBookmarks().data ?? []
@@ -51,6 +43,7 @@ function Loaded({ me }: { me: MeOut }) {
   return (
     <section className="screen bible-home">
       <h1>{t('app.bible.title')}</h1>
+      {notice && <p role="status">{t(`app.bible.${notice}`)}</p>}
       <Link to="/bible/search" className="bible-home__search tap">
         {t('app.bible.search_placeholder')}
       </Link>
