@@ -1082,3 +1082,10 @@ ai_pastor:
   last_used: "That was your last request for today ({limit}/{limit})"
   crisis_header: "💛 <b>You are not alone. Please read carefully.</b>"
   error: "🙏 Something went wrong. Please try again in a minute."
+
+moved:
+  start_new: "Hi, {name}! 👋\n\nBible Way is now an app right inside Telegram: the Bible, reading plans, prayers and the AI Pastor in one place.\n\nTap the button below to open it."
+  start_back: "Welcome back, {name}! Everything is in the app now — tap the button below."
+  text: "Bible Way has moved into an app 📱\nEverything from the bot menu is there now, and your bookmarks, plans and days with the Word are saved. The verse and prayer of the day will still come here, to this chat."
+  menu_hint: "To open it, tap the “Bible Way” button next to the message field."
+  open: "📖 Open Bible Way"
