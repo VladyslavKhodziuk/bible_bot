@@ -47,7 +47,8 @@
   position: sticky;
   bottom: var(--tabbar-space);
   padding: var(--space-2) 0;
-  background: var(--color-bg);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
 }
 
 .pastor__hint {

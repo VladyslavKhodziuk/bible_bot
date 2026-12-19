@@ -20,6 +20,24 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Ambient gradient on its own fixed layer: it stays put while the page scrolls. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--ambient);
+  pointer-events: none;
+}
+
+/* Frosted glass for what floats over scrolling content. */
+.tabbar,
+.reader__bar,
+.pastor__composer {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
 .app {
   display: flex;
   flex-direction: column;
