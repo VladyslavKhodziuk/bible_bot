@@ -5,7 +5,7 @@ const PORT = 8090
 // В CI venv нет: интерпретатор задаётся через E2E_PYTHON.
 const PYTHON = process.env.E2E_PYTHON ?? '../venv/bin/python'
 
-export default defineConfig<{ themeName: ThemeName }>({
+export default defineConfig<{ themeName: ThemeName; userOffset: number }>({
   testDir: './e2e',
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
