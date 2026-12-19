@@ -1,6 +1,6 @@
 # HANDOFF — переезд Bible Way на Telegram Mini App
 
-Состояние на 2026-12-19 (вечер). **Этапы 0–7 готовы и запушены**, плюс нижняя панель-«пилюля» и новые цвета (стекло и переливающийся фон) — всё в ветке `feature/mini-app-stage-1-bible` (рабочая копия `bible_bot_stage1`, git worktree), последний пуш `8659386`. **PR [#21](https://github.com/VladyslavKhodziuk/bible_bot/pull/21) в `main` — НЕ мёрджить** (мёрдж — в конце этапа 8, только по «да» владельца). Пуш — только по «да» владельца. **Следующий шаг — этап 8 «Переключение»**: раздел «Этап 8 — подготовка» и промпт в самом конце файла. Этап 0 — PR [#18](https://github.com/VladyslavKhodziuk/bible_bot/pull/18), смёрджен. Владелец пишет по-русски: все ответы ему — по-русски.
+Состояние на 2026-12-19 (вечер). **Этапы 0–7 готовы и запушены**, плюс нижняя панель-«пилюля» и новые цвета (стекло и переливающийся фон) — всё в ветке `feature/mini-app-stage-1-bible` (рабочая копия `bible_bot_stage1`, git worktree), последний пуш `8659386`. **PR [#21](https://github.com/VladyslavKhodziuk/bible_bot/pull/21) в `main` — НЕ мёрджить** (мёрдж — в конце этапа 8, только по «да» владельца). Пуш — только по «да» владельца. **Этап 8 «Переключение» — код готов (не запушен)**: раздел «Где остановились (этап 8…)» ниже; дальше — пуш и мёрдж только по «да» владельца, по `DEPLOY.md` A6.4. Этап 0 — PR [#18](https://github.com/VladyslavKhodziuk/bible_bot/pull/18), смёрджен. Владелец пишет по-русски: все ответы ему — по-русски.
 
 ## Цель
 
@@ -457,9 +457,21 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 
 **Скиллы этапа 8:** `ai:telegram-bots`, `arch:refactoring`, `impact` / `where` (graphify), `code:git-workflow`, `superpowers:writing-plans`, `superpowers:subagent-driven-development` (если владелец выберет), `superpowers:test-driven-development`, `ponytail:ponytail`, `ponytail:ponytail-review`, `superpowers:verification-before-completion`, `superpowers:finishing-a-development-branch` (мёрдж — только по «да»), для приложения — `telegram-mini-app-skill`, `web:react-next`.
 
-### Где остановились (этап 8, 2026-12-19)
+### Где остановились (этап 8, 2026-12-19) — код готов, ждёт пуша и мёрджа
 
-Базовый прогон до правок: pytest 449 passed, покрытие 97,27 %; ruff, `ruff format --check`, mypy, openapi, eslint, tsc, vitest 146, build, `e2e:visual` 34 — зелёные; e2e `smoke.spec.ts` ждал старый тёмный фон — поправлено (1fd6576, по «да» владельца). Владелец ответил на 8 вопросов: «да, по всем рекомендациям» (список — в плане). План написан: `docs/superpowers/plans/2026-12-19-mini-app-stage-8-switch.md` (13 задач, тексты `moved.*` на 4 языках, «Руками владельца», откат) — **ждёт «да» владельца**. Следующий шаг после «да»: задача 1 (`services/webapp_link.py`). Граф кода строится в worktree (`graphify update .`, папка исключена через `.git/info/exclude`). Скилла `superpowers:writing-plans` в сессии нет.
+План `docs/superpowers/plans/2026-12-19-mini-app-stage-8-switch.md` согласован («да, по всем рекомендациям» + спрашивать разрешение писать и при первом запуске). Все 13 задач сделаны, коммиты 1fd6576…23b75c1, **не запушено**.
+
+**Бот теперь:** `/start` → приветствие `moved.start_new`/`start_back` + кнопка `web_app`; кнопка меню «Bible Way» = приложение (ставится на старте при https `WEBAPP_URL`); в меню команд только `/start`; пуши с кнопками `web_app` (стих → `/bible/read/<abbrev>/<ch>`, молитва → `/prayers`, план → `/plans/progress/<id>`); ошибка «bot can't initiate conversation» не выключает пуши; `/broadcast_moved` (админы, один раз, ключ `2026-12_moved_broadcast`); роутер `moved` последним — любой старый callback и текст в личке → «переехал» + кнопка; реплай админа больше не глотает чужие реплаи; аналитика: любой callback → категория `moved`. Приложение просит разрешение писать при первом запуске и при включении пуша (`webapp/src/app/writeAccess.ts`). DES-1 (тема следует за Telegram) и SEC-1 (`nosniff`, `Referrer-Policy`) сделаны.
+
+**Удалено:** 18 обработчиков (`menu`, `help`, `settings`, `read`, `verse`, `topics`, `pray`, `prayer_notifications`, `prayer_favorites`, `bookmarks`, `notifications`, `cabinet`, `search`, `plan`, `ai_pastor`, `app_entry`, `freetext`, `reply_menu`), весь `keyboards/`, сервисы `menu_text`, `cabinet_text`, `settings_text`, `prayer_text`, `plan_text`, 4 старых теста; из `donate.py` — экраны (остались платежи), из `feedback.py` — FSM (остался реплай админа). `graphify`: у всех оставшихся сервисов есть вызывающие.
+
+**Осталось (отложено):** старые ключи локалей бота (удалять отдельной задачей), DEF-2…6 аудита, превью 640×360 (владелец).
+
+**Проверки:** полный прогон в конце — pytest 489 passed, покрытие 97,19 %; ruff, `ruff format --check`, mypy (новые файлы `services/webapp_link.py`, `handlers/{moved,start}.py` добавлены в списки CI и покрытия), openapi без расхождений, eslint, tsc, vitest 153, build, e2e 125 passed + 1 skipped, `e2e:visual` 34. После прогона — одна правка по ревью (32736dd, рассылка переживает сбой на одном пользователе) и её тесты (15 passed); полный прогон после неё не повторялся. Финальное ревью (`ponytail:ponytail-review`, c640f56..HEAD): кроме этой правки, находок нет.
+
+**Следующий шаг — владелец:** «да» на пуш → пуш ветки → шаги `DEPLOY.md` A6.4 (бэкап и `verify_data snapshot`, `WEBAPP_URL`, @BotFather, мёрдж PR #21 только по прямому слову, `compare`, телефон обычного пользователя, `/broadcast_moved`). Не проверено: настоящий Telegram (кнопки `web_app`, Menu Button, `requestWriteAccess`, рассылка на живых пользователях).
+
+**Уроки этапа 8:** в worktree нет `venv` — проверки через `../bible_bot/venv/bin/...`, e2e с `E2E_PYTHON`; граф `graphify` строится в worktree отдельно (`graphify update .`, папка в `.git/info/exclude`); в aiogram обработчик с широким фильтром, который молча выходит, съедает апдейт — проверки ставить в фильтр.
 
 ### Промпт для нового чата (этап 8)
 
