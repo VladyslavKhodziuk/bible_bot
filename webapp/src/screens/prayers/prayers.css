@@ -1,0 +1,131 @@
+.prayers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.prayers h2 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-lg);
+}
+
+.prayers__seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.prayers__chip {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.prayers__chip[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  border-color: var(--color-accent);
+}
+
+.prayers__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  text-decoration: none;
+}
+
+.prayers__btn:disabled {
+  opacity: 0.6;
+}
+
+.prayers__btn--ghost,
+.prayers__btn--danger {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--color-border);
+}
+
+.prayer-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.prayer-card h2 {
+  margin: 0;
+}
+
+.prayer-card__text {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.prayers__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.prayer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.prayer-row__check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--color-accent);
+}
+
+.prayer-row__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  padding: var(--space-2);
+  color: inherit;
+  text-decoration: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.prayers__search,
+.prayers__field input,
+.prayers__field textarea {
+  min-height: 44px;
+  padding: var(--space-2);
+  font: inherit;
+  color: inherit;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.prayers__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
