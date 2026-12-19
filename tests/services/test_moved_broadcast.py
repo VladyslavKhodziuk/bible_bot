@@ -84,3 +84,19 @@ async def test_start_runs_once_and_reports_running_and_done() -> None:
     gate.set()
     await scheduler._broadcast_task
     assert scheduler.start_moved_broadcast(bot, ADMIN) == "done"
+
+
+async def test_unexpected_error_on_one_user_does_not_kill_the_broadcast(monkeypatch) -> None:
+    await _users((10, "uk"), (11, "uk"))
+    bot = _bot()
+    bot.send_message.side_effect = [
+        TelegramForbiddenError(
+            method=MagicMock(), message="Forbidden: bot was blocked by the user"
+        ),
+        None,  # 11
+        None,  # отчёт админу
+    ]
+    monkeypatch.setattr(scheduler, "_unsubscribe", AsyncMock(side_effect=RuntimeError("db locked")))
+    await scheduler._broadcast_moved(bot, ADMIN)
+    report = bot.send_message.await_args_list[-1].args[1]
+    assert "отправлено 1" in report and "ошибок 1" in report

@@ -120,11 +120,15 @@ async def _broadcast_moved(bot: Bot, admin_id: int) -> None:
         users = (await session.execute(select(User.tg_id, User.lang).order_by(User.tg_id))).all()
     sent = failed = 0
     for tg_id, lang in users:
-        ok = await _deliver(
-            bot, tg_id, "broadcast_moved", "рассылка о переезде",
-            text=t("moved.text", lang) + "\n\n" + t("moved.menu_hint", lang),
-            reply_markup=ReplyKeyboardRemove(),
-        )
+        try:
+            ok = await _deliver(
+                bot, tg_id, "broadcast_moved", "рассылка о переезде",
+                text=t("moved.text", lang) + "\n\n" + t("moved.menu_hint", lang),
+                reply_markup=ReplyKeyboardRemove(),
+            )
+        except Exception as e:  # сбой на одном (например, БД при отписке) не обрывает рассылку
+            logger.warning(f"рассылка о переезде: сбой на юзере {tg_id}: {type(e).__name__}")
+            ok = False
         sent, failed = sent + ok, failed + (not ok)
         await asyncio.sleep(_BROADCAST_PAUSE)
     # shortcut: метка пишется в конце — рестарт посреди рассылки повторит её всем, кто уже получил.
