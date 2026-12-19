@@ -77,6 +77,11 @@ body {
   outline-offset: -2px;
 }
 
+/* Без этого ссылки берут синий браузера: в тёмной теме контраст 1,4:1 (аудит A11Y-4). */
+a {
+  color: var(--color-accent);
+}
+
 .tap {
   min-height: var(--tap-min);
 }

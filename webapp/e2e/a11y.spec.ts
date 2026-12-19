@@ -78,13 +78,7 @@ function audit(): Problem[] {
 }
 
 // Known findings (docs/audit/2026-12-19-stage-7-findings.md): remove a line when its fix lands.
-const KNOWN: Record<string, { id: string; theme?: 'light' | 'dark' }> = {
-  home: { id: 'A11Y-3' }, // verse reference link is 24 px tall
-  prayers: { id: 'A11Y-4', theme: 'dark' }, // prayer card link contrast 1.40:1
-  profile: { id: 'A11Y-2' }, // notification checkbox labels are 24 px tall
-  'profile-faq': { id: 'A11Y-1' }, // FAQ <summary> rows are 24 px tall
-  'profile-history': { id: 'A11Y-5', theme: 'light' }, // .profile__muted: muted color + opacity 0.8 = 3.72:1
-}
+const KNOWN: Record<string, { id: string; theme?: 'light' | 'dark' }> = {}
 
 for (const langCode of ['uk', 'es']) {
   test.describe(`a11y ${langCode}`, () => {
