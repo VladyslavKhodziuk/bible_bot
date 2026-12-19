@@ -1,5 +1,7 @@
 # Этап 5 «Профиль» — подробный план
 
+> **Статус (2026-12-19):** задачи 1–4 (бэкенд) выполнены — коммиты 3371319, 3ee7c97, 91acfdd, fac824c. Осталось: 5 (переводы), 6 (экраны), 7 (e2e и полный прогон), 8 (ревью Opus). Подробности и отклонения — в `HANDOFF.md`, раздел «Этап 5».
+
 Ветка: `feature/mini-app-stage-1-bible` (коммиты уйдут в PR #21 после пуша; пуш и мёрдж — только по «да» владельца). **План и разработка — Sonnet; на Opus — задачи 1 (язык/пояс/уведомления), 2 (Stars), 8 (финальное ревью).**
 
 Скиллы: `ponytail:ponytail`, TDD; бэкенд — `python-best-practices`, `code:api-design`, `devops:security-basics`, для Stars `ai:telegram-bots`; фронтенд — `telegram-mini-app-skill` (`openInvoice`, MainButton, BackButton, haptics), `web:react-next`. Тесты — только изменённого кода; полный прогон один раз в конце.
@@ -21,9 +23,9 @@
 - **Планы:** активные — из существующего `/api/plans`; история — `GET /api/plans/history` поверх `PlanService.get_history` (статус, название, `completed_days`/`total_days`, проценты, даты); «Пройти снова» — существующий `POST /plans/{plan_id}/…` (активация), а для `abandoned` — `PlanService.resume`, если эндпоинта нет в API, добавить `POST /plans/progress/{id}/resume`. Уведомления активных планов — ссылка на экран прогресса плана (уже есть).
 - **Stars:** `POST /api/donate/stars-invoice {amount}` → `{url}` через `bot.create_invoice_link(currency="XTR", provider_token="")`, сумма `DONATE_STARS_MIN..MAX` (иначе 422), payload `donate_{tg_id}_{amount}` как в боте. **Запись `Donation` — только в `successful_payment` бота**, из API не пишем. Доступ к `Bot` — через `app.state.bot` (кладётся в `main.py` при сборке сервера; в тестах/e2e — заглушка; нет бота → 503).
 - `GET /api/donate/options`: пресеты, min/max и список внешних способов по правилам `keyboards/donate.py` (Monobank — `lang in (uk, ru)`, Bizum — зона из `SPAIN_ZONES`, Revolut/PayPal/Crypto — всем; только при непустой переменной). Ссылки отдаём только непустые. Номер Bizum — для кнопки «Скопировать».
-- **Обратная связь:** `POST /api/feedback {kind, text}`, `kind ∈ ALL_KINDS`, текст 10…2000 (`MIN_TEXT_LENGTH` как в боте), throttle. Логику `_notify_admin` и relay-маппинга (сейчас приватная в `handlers/feedback.py`) выносим в `services/feedback_service.py` публичной функцией — и бот, и API зовут её (CLAUDE.md: хендлеры не импортируют приватное друг у друга). **Текст не логируем, не кладём в алерты и аналитику**; 422 не должен эхом возвращать текст.
+- **Обратная связь:** `POST /api/feedback {kind, text}`, `kind ∈ ALL_KINDS`, текст 5…2000 (`MIN_TEXT_LENGTH = 5` как в боте; в плане изначально было 10 — исправлено при разработке), throttle. Логику `_notify_admin` и relay-маппинга (сейчас приватная в `handlers/feedback.py`) выносим в `services/feedback_service.py` публичной функцией — и бот, и API зовут её (CLAUDE.md: хендлеры не импортируют приватное друг у друга). **Текст не логируем, не кладём в алерты и аналитику**; 422 не должен эхом возвращать текст.
 - FAQ: `faq.q.*`/`faq.a.*` уже в `/api/i18n`; отдельного API нет. «Вопрос автору» — тот же `/api/feedback` с `kind=question`.
-- Аналитика: категория `api:profile` (me/settings/notifications/donate/feedback) — проверить, как `api_category` строит имя, и не плодить новых.
+- Аналитика: `api_category` строит имя по первому сегменту пути, поэтому категории — `api:me`, `api:donate`, `api:feedback`, `api:plans` (общей `api:profile` нет; решено при разработке).
 - Закладки в Профиле — ссылка на `BookmarksScreen` (маршрут Библии), не копия.
 
 ## Задача 1 — настройки, язык, пояс, уведомления (Sonnet → Opus-ревью сразу)

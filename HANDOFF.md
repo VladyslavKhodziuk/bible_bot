@@ -1,6 +1,6 @@
 # HANDOFF — переезд Bible Way на Telegram Mini App
 
-Состояние на 2026-12-19. **Этапы 0–4 готовы**, этапы 1–4 закоммичены в ветку `feature/mini-app-stage-1-bible` (рабочая копия `bible_bot_stage1`, git worktree), **ветка запушена, открыт PR [#21](https://github.com/VladyslavKhodziuk/bible_bot/pull/21) в `main` — НЕ мёрджить** (владелец: мёрдж только по готовности MVP и его «да»). Следующий — **этап 5 «Профиль»** (раздел в конце файла). Этап 0 — PR [#18](https://github.com/VladyslavKhodziuk/bible_bot/pull/18), смёрджен в `main`. Владелец пишет по-русски: все ответы ему — по-русски.
+Состояние на 2026-12-19. **Этапы 0–4 готовы, этап 5 «Профиль» в работе: бэкенд (задачи 1–4 из 8) сделан и закоммичен локально, переводы/экраны/e2e/ревью — впереди**, этапы 1–4 закоммичены в ветку `feature/mini-app-stage-1-bible` (рабочая копия `bible_bot_stage1`, git worktree), **ветка запушена, открыт PR [#21](https://github.com/VladyslavKhodziuk/bible_bot/pull/21) в `main` — НЕ мёрджить** (владелец: мёрдж только по готовности MVP и его «да»). Ветка опережает `origin` на 7 коммитов (не запушены; пуш — по «да» владельца). Следующий шаг — **продолжить этап 5 с задачи 5** (раздел «Этап 5» и промпт в конце файла). Этап 0 — PR [#18](https://github.com/VladyslavKhodziuk/bible_bot/pull/18), смёрджен в `main`. Владелец пишет по-русски: все ответы ему — по-русски.
 
 ## Цель
 
@@ -165,7 +165,7 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 
 ## Следующий конкретный шаг
 
-Начать **новую сессию** для этапа 5 «Профиль» (раздел в конце файла) с промпта из подраздела «Промпт для нового чата (этап 5)». Сначала — открытые вопросы владельцу, потом план, потом «согласен», потом разработка.
+Начать **новую сессию** и продолжить этап 5 «Профиль» с **задачи 5** (переводы) — промпт в подразделе «Промпт для нового чата (продолжение этапа 5)». План согласован владельцем, вопросы закрыты, заново их не задавать.
 
 ## Этап 4 «Молитвы» (готов 2026-12-19, 10 коммитов a5f465d…607299f)
 
@@ -232,11 +232,50 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 - Отзыв из Mini App: те же группы и `FeedbackRelay`, чтобы ответ админа доходил; текст — личные данные (не логировать); throttle.
 - Пользователи, созданные через API до `/start` (известно с этапа 0) — онбординг на этапе 8, здесь не трогать.
 
-**Открытые вопросы владельцу (задать до плана):**
-1. Смена пояса: только выбор из списка или ещё и предложение по зоне браузера (по дизайну — одноразовое предложение)?
-2. Донаты в приложении: Stars + внешние ссылки сразу, или Stars позже (нужна проверка в тестовом окружении Telegram)?
-3. История планов: только список завершённых/оставленных + «Пройти снова», или ещё статистика по плану?
-4. Отзыв/баг/идея — нужны ли вложения (скриншот) или только текст, как в боте?
+**Решения владельца (2026-12-19; вопросы закрыты):**
+1. Пояс — выбор из списка **и** одноразовое предложение «Обновить пояс на X?», если зона браузера отличается; молча никогда не меняем. Одноразовость — флаг в `localStorage` на каждую зону браузера (принял/отклонил — больше не спрашиваем про эту зону).
+2. Донаты — **Stars + внешние ссылки сразу**; оплату в настоящем Telegram проверяет владелец руками.
+3. История планов — список (завершённые/отложенные) + «Пройти снова» **+ статистика плана** (дней из N, процент, даты).
+4. Отзыв/баг/идея/вопрос автору — **только текст**, как в боте.
+5. Язык — как в боте: смена языка меняет и перевод Библии (подсказка об этом в интерфейсе).
+6. Время уведомлений — любое HH:MM (нативный `<input type="time">`), не слоты 06–22 как в боте.
+
+### Контракт API профиля (готово, задачи 1–4)
+
+| Метод и путь | Тело → ответ | Заметки |
+|---|---|---|
+| `GET /api/me` | → `MeOut` (+ `notifications_enabled`, `notification_time`, `prayer_notifications_enabled`, `prayer_notification_time`) | без throttle |
+| `PATCH /api/me/settings` | `{translation?, lang?, timezone?}` (≥1) → `MeOut` | `lang` сначала, потом `translation`; зона через `timezones.is_valid`; 422 иначе; throttle |
+| `PATCH /api/me/notifications` | `{verse?: {enabled?, time?}, prayer?: {…}}` → `MeOut` | время `^([01]\d\|2[0-3]):[0-5]\d$`; пустые объекты → 422; throttle |
+| `GET /api/me/timezones` | → `{current, items:[{name, label}]}` | `SUPPORTED_TIMEZONES`, плюс текущая зона, если её нет в списке; подпись на языке пользователя |
+| `GET /api/donate/options` | → `{presets:[{stars,usd}], min_stars, max_stars, methods:[{kind, url?, phone?}]}` | Monobank — lang uk/ru; Bizum — пояс из `SPAIN_ZONES` (только `phone`, для копирования); Revolut/PayPal/Crypto — всем; пустая переменная → способа нет |
+| `POST /api/donate/stars-invoice` | `{amount 1..2500}` → `{url}` | `bot.create_invoice_link(currency="XTR", provider_token="")`, payload `donate_{tg_id}_{amount}`; нет бота → 503, ошибка Telegram → 502 без деталей; `Donation` из API **не** пишем |
+| `POST /api/feedback` | `{kind: idea\|bug\|review\|question, text 5..2000 после strip}` → 204 | `FeedbackService.add` + `notify_admins` (группа или ЛС админов + `FeedbackRelay`); нет бота → 503; throttle; текст не логируется |
+| `GET /api/plans/history` | → `{items:[{id, plan_id, name, emoji, status completed\|abandoned, completed_count, total_days, percent, started_at, completed_at}]}` | только свои, без активных, свежие сверху; даты UTC без зоны → на фронте `fromUtc` |
+| `POST /api/plans/progress/{id}/resume` | → `ProgressOut` | возобновить отложенный; чужой → 404; не отложен / лимит 3 / такой план уже идёт → 409. «Пройти снова» для завершённого — существующий `POST /api/plans/{plan_id}/start` |
+| активные планы | существующий `GET /api/plans` (`active[]`) | уведомления плана — на экране прогресса плана, из Профиля только ссылка |
+
+Фронт читает всё через `webapp/src/api/schema.d.ts` (перегенерирован). FAQ: `faq.q.*` / `faq.a.*` уже в `/api/i18n`; проверить, что в экспорт попадают и `donate.*`, `feedback.*` (см. `services/i18n.py`) — иначе добавить.
+
+### Что осталось по этапу 5 (по плану, задачи 5–8)
+
+- **5. Переводы:** `app.profile.*` в `locales/{ru,en,es,uk}.yaml` (шапка, статистика, настройки, предложение пояса, уведомления, помощь/формы, донаты, история планов, подсказка про смену перевода) + список ключей в `tests/api/test_i18n.py`. Порядок и плейсхолдеры одинаковы во всех 4 локалях. Коммит `feat(i18n): тексты профиля`.
+- **6. Экраны** `webapp/src/screens/Profile.tsx` + `webapp/src/screens/profile/*` (`Header`, `Stats`, `Settings`, `TimezoneOffer`, `Notifications`, `Help`, `FeedbackForm`, `Donate`, `PlanHistory`, `profile.css`), `webapp/src/api/profile.ts`, маршрут `/profile/*` в `webapp/src/app/router.tsx`; вынести `fromUtc` из `prayers/lib.ts` в общий `lib`. Шапка: `initData.user.photo_url` или буква имени. Статистика: главы, дни со Словом, дни в молитве, активные планы (≤3). Закладки — ссылка на `BookmarksScreen`. Смена языка → инвалидировать `me` и `i18n` (интерфейс меняется сразу). Донаты: пресеты + своя сумма → `openInvoice(url)` → по статусу `paid` тост; внешние ссылки через `openLink`; Bizum — «Скопировать». Формы: MainButton «Отправить», BackButton, haptics. vitest: смена языка обновляет текст; предложение пояса — один раз; ошибки сети; пустые состояния.
+- **7. e2e и закрытие:** `webapp/e2e/profile.spec.ts` (светлая и тёмная); `scripts/e2e_server.py` — передать заглушку `bot` с `create_invoice_link` и `send_message` в `create_app(bot=…)`; **один** полный прогон (pytest + покрытие ≥ 90 %, ruff, mypy, eslint, tsc, vitest, `pnpm build`, `pnpm e2e` с `E2E_PYTHON`); `export_openapi` + `pnpm gen:api`; добавить новые модули в списки ruff/mypy/покрытия (`pyproject.toml`, `.github/workflows/ci.yml`), если нужно; обновить `HANDOFF.md`.
+- **8. Финальное ревью (Opus):** пояс/время не перезаписываются молча и рассылка не пропускается/не дублируется после смены; смена языка не ломает перевод; сумма Stars только из границ, `PreCheckoutQuery` по-прежнему `ok=True`, `Donation` пишет только бот; чужие данные недоступны (история планов, relay); текст отзывов не в логах/алертах/422/аналитике; throttle на записях; пользователь без `/start` (создан через API) не ломает эндпоинты. **Ревью задач 1–2 (язык/пояс/уведомления и Stars) на Opus ещё не проводилось** — эту часть смотреть особенно тщательно.
+
+### Что изменено вне профиля в задачах 1–4
+
+`api/app.py` (`bot` в `create_app`, роутеры `donate`, `feedback`), `api/bot.py` (новый, `require_bot`), `main.py` (передаёт `bot=bot`), `services/feedback_service.py` (`notify_admins`, `MIN_TEXT_LENGTH`, лог без текста), `handlers/feedback.py` (зовёт сервис), `api/schemas.py`, `api/routers/{me,donate,feedback,plans}.py`, `tests/api/test_{me,me_settings,donate,feedback,plans}.py`, `tests/services/test_scheduler_settings.py`, `webapp/openapi.json`, `webapp/src/api/schema.d.ts`.
+
+### Грабли этапа 5 (на момент остановки)
+
+- `nt_30` — это **260 дней**, а не 30 (план «Новый Завет за 30 дней/260 чтений»): в тестах брать `duration_days` из `PlanService.get_plan`.
+- aiosqlite на уровне DEBUG пишет параметры SQL (в т.ч. текст отзыва); тесты приватности ставят `caplog.at_level(logging.INFO)`, в проде логи не ниже INFO.
+- Аналитика: категория берётся по **первому сегменту пути** (`api:me`, `api:donate`, `api:feedback`, `api:plans`).
+- `app`-фикстура тестов API общая с `client`: `app.state.bot = MagicMock(...)` задаётся в тесте после создания клиента (см. `tests/api/test_donate.py`).
+- `SettingsIn` теперь все поля необязательные + `model_validator` «≥1 поле»; старый тест «пустое тело → 422» остаётся валидным.
+- Перед каждым шагом — `get_usage`; на момент остановки 5-часовое окно было 89 % (сброс ≈ 15:30 UTC 2026-12-19).
 
 **Где остановились (2026-12-19, остановка по лимиту Claude Code 89 %):** сделаны задачи 1–4 плана (бэкенд целиком), коммиты 3371319 (язык/пояс/уведомления: `PATCH /me/settings` с `lang`/`timezone`, `PATCH /me/notifications`, `GET /me/timezones`, поля уведомлений в `MeOut`, тест планировщика), 3ee7c97 (`GET /donate/options`, `POST /donate/stars-invoice`; `create_app(bot=…)` кладёт бота в `app.state.bot`, `api/bot.py::require_bot` → 503 без бота), 91acfdd (`POST /feedback`; `notify_admins` и `MIN_TEXT_LENGTH` вынесены в `services/feedback_service.py`; убран текст отзыва из лога), fac824c (`GET /plans/history`, `POST /plans/progress/{id}/resume`). Тесты затронутого проходят (`tests/api` — 262 passed, ruff и mypy зелёные, `openapi.json` и `schema.d.ts` перегенерированы). Полный прогон не делали; ничего не запушено.
 
@@ -244,11 +283,18 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 
 **Следующий шаг:** задача 5 (тексты `app.profile.*` в 4 локалях + ключи в `tests/api/test_i18n.py`; ключи `donate.*`, `faq.*`, `feedback.*` проверить в экспорте `/api/i18n` — `services/i18n.py`), затем задача 6 (экраны `webapp/src/screens/profile/*`), 7 (e2e, `scripts/e2e_server.py` с заглушкой `bot`, полный прогон, обновить CLAUDE.md п. 9), 8 (ревью Opus). Перед каждым ходом — `get_usage`.
 
-### Промпт для нового чата (этап 5)
+### Промпт для нового чата (продолжение этапа 5)
 
-> Прочитай CLAUDE.md и HANDOFF.md в /home/vlady/code/github.com/VladyslavKhodziuk/bible_bot_stage1 (рабочая копия, ветка feature/mini-app-stage-1-bible; venv только в ../bible_bot/venv; pnpm в ~/.local/bin; e2e — с E2E_PYTHON=/home/vlady/code/github.com/VladyslavKhodziuk/bible_bot/venv/bin/python). Перескажи по-русски, где остановились: этапы 1–4 готовы, ветка запушена, открыт PR #21 в main — его не мёрджить; новые коммиты этапа 5 идут в ту же ветку и попадут в PR #21 после пуша (пуш — только по моему «да»); следующий — этап 5 «Профиль» (раздел в конце HANDOFF.md, плана ещё нет). Прочитай там «Итог этапа 4», «Уроки этапа 4» и «Этап 5».
+> Прочитай CLAUDE.md и HANDOFF.md в /home/vlady/code/github.com/VladyslavKhodziuk/bible_bot_stage1 (рабочая копия = git worktree, ветка feature/mini-app-stage-1-bible; venv только в ../bible_bot/venv; pnpm в ~/.local/bin → `export PATH=$HOME/.local/bin:$PATH`; Python для тестов: /home/vlady/code/github.com/VladyslavKhodziuk/bible_bot/venv/bin/python; e2e — с E2E_PYTHON=/home/vlady/code/github.com/VladyslavKhodziuk/bible_bot/venv/bin/python). Затем прочитай план docs/superpowers/plans/2026-12-19-mini-app-stage-5-profile.md и в HANDOFF.md разделы «Этап 5 «Профиль»» (решения владельца, «Контракт API профиля», «Что осталось», «Грабли этапа 5»), «Итог этапа 4» и «Уроки этапа 4».
 >
-> Правила: отвечай по-русски. План этапа пиши на Sonnet, разработку (экраны, API, тесты) веди на Sonnet; на Opus переключайся для часового пояса/языка/уведомлений, Stars-платежей и финального ревью; модель переключай сам через set_session_model. Скиллы по таблице из CLAUDE.md (ponytail, python-best-practices, telegram-mini-app-skill, web:react-next; для Stars — ai:telegram-bots). Никогда не запускай main.py с поддельным токеном и не трогай настоящий bot.db. Пуш — только по моему прямому «да»; мёрдж PR #21 не делать вообще, пока я не скажу. Сначала проверь, что лимит Claude Code < 90% (get_usage), и назови процент. Полный прогон тестов один раз в конце этапа. Коммиты по-русски: тип(область): суть. Лимит Claude Code: проверяй get_usage в начале каждого хода и перед крупным шагом; при ≥ 90% сразу останови работу, допиши «Где остановились» в HANDOFF.md и предупреди меня через PushNotification (правило «Лимит Claude Code — 90%» в CLAUDE.md).
+> **Перескажи по-русски, где остановились:** этапы 0–4 готовы; этап 5 «Профиль» — бэкенд (задачи 1–4 из 8) готов и закоммичен локально (3371319 язык/пояс/уведомления, 3ee7c97 донаты Stars, 91acfdd отзывы, fac824c история планов); ветка опережает origin на 7 коммитов и НЕ запушена; открыт PR [#21](https://github.com/VladyslavKhodziuk/bible_bot/pull/21) в main — его не мёрджить; новые коммиты попадут в PR #21 после пуша (пуш — только по моему прямому «да»). План этапа 5 согласован, открытые вопросы закрыты — заново не задавай.
 >
-> Задача: начни этап 5. Сначала прочитай api/routers/me.py, services/user_service.py (set_*), services/timezones.py, handlers/settings.py, handlers/notifications.py, handlers/prayer_notifications.py, handlers/donate.py, handlers/feedback.py, services/feedback_service.py, keyboards/donate.py, webapp/src/screens/Profile.tsx и образец плана docs/superpowers/plans/2026-12-19-mini-app-stage-4-prayers.md. Задай мне открытые вопросы из раздела «Этап 5» в HANDOFF. Затем напиши план в docs/superpowers/plans/<дата>-mini-app-stage-5-profile.md и дождись моего «согласен» перед разработкой.
-
+> **Твоя задача — продолжить этап 5 с задачи 5:** (5) тексты `app.profile.*` в 4 локалях + ключи в `tests/api/test_i18n.py` (и проверь, что `donate.*`, `faq.*`, `feedback.*` попадают в экспорт `/api/i18n`); (6) экраны `webapp/src/screens/profile/*` + `webapp/src/api/profile.ts` + маршрут `/profile/*`, общий `fromUtc`; (7) e2e `webapp/e2e/profile.spec.ts`, заглушка `bot` в `scripts/e2e_server.py`, ОДИН полный прогон в конце, `export_openapi` + `pnpm gen:api` если схемы менялись, обновить HANDOFF.md/CLAUDE.md; (8) финальное ревью на Opus всей ветки этапа, особенно задач 1–2 (смена языка перезаписывает перевод; пояс/время и планировщик; `app.state.bot`; границы суммы Stars; `Donation` пишет только бот; приватность текста отзывов), — ревью этих двух задач ещё не проводилось.
+>
+> **Правила.** Отвечай по-русски. Планы пишет и разработку (экраны, API, тесты) ведёт Sonnet; на Opus переключайся для задачи 8 и для любых правок, трогающих часовой пояс/язык/время рассылок или Stars-платежи; модель переключай сам через set_session_model (в auto mode первый вызов может вернуться с просьбой повторить с полем `session` — повторить ровно с ним). Скиллы по таблице из CLAUDE.md: ponytail:ponytail, TDD; бэкенд — python-best-practices, code:api-design, devops:security-basics (Stars — ai:telegram-bots); фронтенд — telegram-mini-app-skill (openInvoice, MainButton, BackButton, haptics), web:react-next. Никогда не запускай main.py с поддельным токеном и не трогай настоящий bot.db. Пуш — только по моему прямому «да»; мёрдж PR #21 не делать вообще, пока я не скажу. Коммиты по-русски: тип(область): суть, в конце — строка Co-Authored-By из системной подсказки. Тесты — только изменённого кода, полный прогон один раз в конце этапа. Prettier не обязателен; обязательны eslint, tsc, ruff (только новые пути), mypy (только список из pyproject).
+>
+> **Лимит Claude Code.** В начале каждого хода и перед крупным шагом проверяй get_usage и называй процент. При ≥ 90 % сразу останови работу, допиши «Где остановились» в HANDOFF.md, закоммить и предупреди меня через PushNotification (правило «Лимит Claude Code — 90%» в CLAUDE.md). На момент остановки прошлой сессии 5-часовое окно было 89 % (сброс ≈ 15:30 UTC 2026-12-19) — до начала работы убедись, что оно сброшено или < 90 %.
+>
+> **Подсказки по коду** (не перечитывай всё): API профиля — `api/routers/{me,donate,feedback,plans}.py`, схемы `api/schemas.py`, бот для Telegram — `api/bot.py::require_bot` (`app.state.bot`); образец экранов и тестов — `webapp/src/screens/prayers/*`, `webapp/src/screens/Prayers.test.tsx`, `webapp/e2e/prayers.spec.ts`; `TranslationPicker` в `screens/bible/`; `useMainButton`/`confirmAction` в `screens/plans/lib.ts`; `useBackButton` в `screens/bible/lib/`. В vitest сначала дождись переведённой надписи (`findByRole`), в e2e нативные кнопки Telegram — через `TelegramGameProxy.receiveEvent` (см. «Уроки этапа 4»). Карта кода — `graphify` (CLAUDE.local.md).
+>
+> **Первый шаг:** проверь лимит, скажи процент, перескажи состояние, затем начни задачу 5. Закончив каждую задачу, коммить и кратко отчитывайся; в конце этапа — итог, что не проверено (телефон в настоящем Telegram, реальная оплата Stars, CI на GitHub), и вопрос про пуш.
