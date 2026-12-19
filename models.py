@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from sqlalchemy import BigInteger, String, Integer, DateTime, Date, Boolean, Text, UniqueConstraint
+from sqlalchemy import BigInteger, String, Integer, DateTime, Date, Boolean, Text, UniqueConstraint, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
 from timeutils import utcnow
@@ -125,6 +125,13 @@ class Feedback(Base):
 class PlanProgress(Base):
     """Прогресс пользователя по активному плану чтения."""
     __tablename__ = "plan_progress"
+    # Один активный экземпляр каждого плана на юзера (гонка двух запусков → IntegrityError).
+    __table_args__ = (
+        Index(
+            "uq_plan_progress_active", "user_id", "plan_id",
+            unique=True, sqlite_where=text("status = 'active'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, index=True)
@@ -136,6 +143,9 @@ class PlanProgress(Base):
     completed_days: Mapped[str] = mapped_column(String(2000), default="[]")
     status: Mapped[str] = mapped_column(String(20), default="active")
     last_completion_date: Mapped[date | None] = mapped_column(Date, nullable=True)  # для защиты от мультикликов
+    # Последнее касание (запуск, отметка дня, чтение, смена уведомления): по нему выбирается
+    # «текущий» план для бота и «Продолжить чтение» на Главной. Ставится явно в PlanService.
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     # Уведомления
     notification_enabled: Mapped[bool] = mapped_column(default=True)

@@ -107,6 +107,49 @@ async def run_migrations() -> None:
         _mark_migration(key)
         logger.info("Миграция '%s' применена: колонка bookmarks.translation", key)
 
+    # 2026-12: «последнее касание» плана (текущий план бота, «Продолжить чтение»).
+    # Бэкфилл: дата последней отметки дня, иначе момент запуска.
+    key = "2026-12_plan_progress_updated_at"
+    if key not in applied:
+        async with engine.begin() as conn:
+            columns = {row[1] for row in (await conn.execute(text("PRAGMA table_info(plan_progress)"))).all()}
+            if "updated_at" not in columns:
+                await conn.execute(text("ALTER TABLE plan_progress ADD COLUMN updated_at DATETIME"))
+            await conn.execute(text(
+                "UPDATE plan_progress SET updated_at = COALESCE(last_completion_date || ' 00:00:00', started_at) "
+                "WHERE updated_at IS NULL"
+            ))
+        _mark_migration(key)
+        logger.info("Миграция '%s' применена: колонка plan_progress.updated_at", key)
+
+    # 2026-12: один активный экземпляр плана на юзера. Если в данных уже есть дубли,
+    # индекс не создаём и ничего не удаляем: алерт админам, ключ не пишем — повторим при
+    # следующем старте, когда дубли разберут руками.
+    key = "2026-12_plan_progress_active_unique"
+    if key not in applied:
+        async with engine.begin() as conn:
+            dupes = (await conn.execute(text(
+                "SELECT user_id, plan_id, COUNT(*) FROM plan_progress WHERE status = 'active' "
+                "GROUP BY user_id, plan_id HAVING COUNT(*) > 1"
+            ))).all()
+            if not dupes:
+                await conn.execute(text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_plan_progress_active "
+                    "ON plan_progress (user_id, plan_id) WHERE status = 'active'"
+                ))
+        if dupes:
+            from services.alert_service import AlertService  # поздний импорт: сервисы импортируют database
+
+            logger.error("Миграция '%s' не применена: дубли активных планов: %s", key, [tuple(r) for r in dupes])
+            await AlertService.alert_error(
+                "migration_plan_dupes",
+                "Миграция планов остановлена: дубли активных планов",
+                f"{len(dupes)} пар (user_id, plan_id) с несколькими active; индекс не создан, данные не тронуты",
+            )
+        else:
+            _mark_migration(key)
+            logger.info("Миграция '%s' применена: уникальный индекс активных планов", key)
+
 
 # ── Persistence sentinel ────────────────────────────────────
 # Защита от тихой потери БД: после инцидента 2026-06-26 (на Railway отвалился
