@@ -7,6 +7,9 @@ import { i18nUk, meFixture, server } from '../test/server'
 import { TestProviders } from '../test/TestProviders'
 import { Profile } from './Profile'
 
+const writeAccess = vi.hoisted(() => ({ askWriteAccess: vi.fn() }))
+vi.mock('../app/writeAccess', () => writeAccess)
+
 const uk = {
   ...i18nUk,
   'app.error.generic': 'Щось пішло не так',
@@ -123,4 +126,17 @@ test('plan history empty state', async () => {
   mock([http.get('/api/plans/history', () => HttpResponse.json({ items: [] }))])
   renderAt('/profile/history')
   await waitFor(() => expect(screen.getByText('Порожньо')).toBeInTheDocument())
+})
+
+test('turning a push on asks Telegram to let the bot write; turning off does not', async () => {
+  writeAccess.askWriteAccess.mockClear()
+  const state = mock([], { me: { ...me, notifications_enabled: false } })
+  server.use(
+    http.patch('/api/me/notifications', () => HttpResponse.json(state.me)),
+  )
+  renderAt('/profile')
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Вірш дня' }))
+  expect(writeAccess.askWriteAccess).toHaveBeenCalledOnce()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Молитва дня' }))
+  expect(writeAccess.askWriteAccess).toHaveBeenCalledOnce()
 })

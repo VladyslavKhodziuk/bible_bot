@@ -40,6 +40,11 @@ test('Plans: start two, mark a day in each, counter grows once, limit at 3, Home
   await expect(page.locator('.progress__readings')).toBeVisible() // MainButton is wired once the plan has loaded
   await pressMainButton()
   await expect(page.locator('.progress').getByRole('status').first()).toBeVisible()
+
+  // A push button opens the app straight on the progress screen (web_app URL with a path).
+  const progressUrl = page.url()
+  await page.goto(progressUrl)
+  await expect(page.locator('.progress').getByRole('status').first()).toBeVisible()
   expect((await (await api('get', '/api/plans')).json()).active.filter((p: { completed_today: boolean }) => p.completed_today)).toHaveLength(2)
   expect(await meDays()).toBe(1)
 

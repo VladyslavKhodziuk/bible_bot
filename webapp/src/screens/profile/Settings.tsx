@@ -1,6 +1,7 @@
 import type { MeOut } from '../../api/me'
 import { useTimezones, useUpdateNotifications, useUpdateSettings } from '../../api/profile'
 import { useT } from '../../i18n/useT'
+import { askWriteAccess } from '../../app/writeAccess'
 import { TranslationPicker } from '../bible/TranslationPicker'
 import { TimezoneOffer } from './TimezoneOffer'
 
@@ -59,7 +60,10 @@ export function Settings({ me }: { me: MeOut }) {
               type="checkbox"
               checked={r.on}
               disabled={notif.isPending}
-              onChange={(e) => notif.mutate({ [r.key]: { enabled: e.target.checked } })}
+              onChange={(e) => {
+                if (e.target.checked) void askWriteAccess()
+                notif.mutate({ [r.key]: { enabled: e.target.checked } })
+              }}
             />{' '}
             {r.label}
           </label>
