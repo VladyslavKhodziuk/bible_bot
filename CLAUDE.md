@@ -10,6 +10,15 @@ Multilingual Telegram Bible bot ("Bible Way") built on **aiogram 3.13** with asy
 
 The bot is being moved to a Telegram Mini App (FastAPI in this process + React in `webapp/`), stage by stage. Start every new session by reading `HANDOFF.md` (state, decisions, pitfalls, next step), then the plan in `docs/superpowers/plans/`. One stage = one session; each stage gets its own detailed plan written from the real code after the previous stage is merged. Executors and task reviewers run on Sonnet, the final whole-branch review on Opus 5.5. Model per stage: stages 1, 2, 5 plan and build on Sonnet; stages 3, 4 (DB schema, scheduler/push, counters) are planned on Opus; stages 6, 7, 8 (AI/privacy, audit, switch-over) run on Opus; the final review is always Opus. Switch to Opus mid-stage for DB schema/migrations, auth/permissions, pushes/timezones/counters, deploy/data operations, or after 3 stuck fix rounds. Full table: `HANDOFF.md`. Never touch the real `bot.db`, never run `main.py` with a fake token, never push or merge without the owner's yes.
 
+## Правила владельца (выполнять строго, дословно)
+
+Указания владельца выполняются точно, без самодеятельности и без «улучшений». Если указание неясно или конфликтует с этим файлом — спросить, а не угадывать. Не переспрашивать то, что уже сказано здесь.
+
+- **Скиллы обязательны:** `ponytail` (наименьшее полное изменение, ревью на лишний код), `superpowers:test-driven-development`, `telegram-mini-app-skill` (фронтенд: тема, `BackButton`, haptics, `Safe Area`, `ready()`), `python-best-practices` (Python/FastAPI; при конфликте побеждает проект: без Alembic, слои, а не доменные пакеты). Скиллы лежат в `.claude/skills/`; пути давать в бриф каждой задачи.
+- **Тесты:** TDD сохраняется (новый тест написать, запустить, увидеть падение), но запускаются только тесты изменённого кода, не весь набор. Полный прогон (pytest с покрытием, ruff, mypy, `pnpm lint/tsc/test/build`, e2e) — **один раз в конце этапа**. Ревьюеры тесты не перезапускают.
+- **Экономия токенов:** работать по `graphify`, файлы читать диапазонами строк; отчёты исполнителей и ревьюеров короткие, подробности в файл; в диспатч не вставлять историю прошлых задач; модель по умолчанию Sonnet, Opus только для схемы БД, миграций, счётчиков, авторизации и финального ревью.
+- Без «да» владельца не пушить и не мёрджить.
+
 ## Commands
 
 ```powershell
