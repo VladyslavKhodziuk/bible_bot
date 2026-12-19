@@ -59,7 +59,9 @@ async def test_retry_after_and_forbidden_do_not_stop_the_broadcast() -> None:
     bot.send_message.side_effect = [
         TelegramRetryAfter(method=MagicMock(), message="flood", retry_after=0),
         None,  # повтор для 10
-        TelegramForbiddenError(method=MagicMock(), message="Forbidden: bot was blocked by the user"),
+        TelegramForbiddenError(
+            method=MagicMock(), message="Forbidden: bot was blocked by the user"
+        ),
         None,  # 12
         None,  # отчёт админу
     ]

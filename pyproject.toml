@@ -28,7 +28,7 @@ module = ["config", "database", "models", "services.*"]
 follow_imports = "silent"
 
 [tool.coverage.run]
-source = ["api", "services"]
+source = ["api", "services", "handlers"]
 
 [tool.coverage.report]
-include = ["api/*", "services/errors.py", "services/reading_service.py", "services/bookmark_service.py", "services/counter_display.py", "services/prayer_request_service.py", "services/ai_pastor_service.py"]
+include = ["api/*", "services/errors.py", "services/reading_service.py", "services/bookmark_service.py", "services/counter_display.py", "services/prayer_request_service.py", "services/ai_pastor_service.py", "services/webapp_link.py", "handlers/moved.py", "handlers/start.py"]

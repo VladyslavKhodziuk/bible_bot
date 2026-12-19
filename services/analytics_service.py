@@ -34,23 +34,6 @@ USER_KINDS = {"message", "callback", "api"}
 # Входящая нагрузка (для пика запросов в минуту).
 INBOUND_KINDS = {"message", "callback", "throttled", "api"}
 
-# Префикс callback-data → понятная категория действия.
-_CALLBACK_CATEGORY = {
-    "read": "reading", "verse_of_day": "reading", "verse": "reading", "random": "reading",
-    "search": "search",
-    "ai_pastor": "ai",
-    "plan": "plan",
-    "bm": "bookmarks", "bookmarks": "bookmarks",
-    "pray": "prayer", "pray_notif": "prayer", "pf": "prayer",
-    "topic": "topics", "topics": "topics",
-    "donate": "donate",
-    "fb": "feedback",
-    "notif": "settings", "settings": "settings", "setlang": "settings",
-    "changelang": "settings", "changetrans": "settings",
-    "counter": "counter",
-    "cabinet": "menu", "open_menu": "menu", "menu": "menu", "faq": "menu",
-}
-
 # Человекочитаемые подписи категорий для отчёта.
 _CATEGORY_LABEL = {
     "reading": "📖 Чтение",
@@ -66,6 +49,7 @@ _CATEGORY_LABEL = {
     "counter": "📖 Счётчик",
     "menu": "🏠 Меню",
     "start": "🚀 /start",
+    "moved": "🚚 Старые кнопки бота",
     "text": "✍️ Текст",
     "other": "❓ Прочее",
 }
@@ -100,12 +84,8 @@ class AnalyticsService:
     @staticmethod
     def classify_callback(data: str | None) -> str | None:
         """Категория по callback-data. None — событие игнорируется."""
-        if not data:
-            return "other"
-        prefix = data.split(":", 1)[0]
-        if prefix == "noop":
-            return None
-        return _CALLBACK_CATEGORY.get(prefix, "other")
+        # Бот переехал в Mini App: любой callback — кнопка старого сообщения.
+        return None if data == "noop" else "moved"
 
     @staticmethod
     def classify_message(text: str | None) -> str:

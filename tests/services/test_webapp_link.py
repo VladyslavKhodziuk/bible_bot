@@ -1,4 +1,4 @@
-"""Ссылки бота в Mini App: кнопка web_app только при https WEBAPP_URL; тексты moved.* на 4 языках."""
+"""Ссылки бота в Mini App: web_app только при https WEBAPP_URL; тексты moved.* на 4 языках."""
 
 import pytest
 from aiogram.types import InlineKeyboardButton
@@ -15,7 +15,11 @@ MOVED_KEYS = ("start_new", "start_back", "text", "menu_hint", "open")
     ("base", "path", "expected"),
     [
         ("https://app.example.com", "/", "https://app.example.com/"),
-        ("https://app.example.com/", "/plans/progress/3", "https://app.example.com/plans/progress/3"),
+        (
+            "https://app.example.com/",
+            "/plans/progress/3",
+            "https://app.example.com/plans/progress/3",
+        ),
         (" https://app.example.com ", "/prayers", "https://app.example.com/prayers"),
     ],
 )

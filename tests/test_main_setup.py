@@ -2,7 +2,6 @@
 
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
 from aiogram.types import MenuButtonWebApp
 
 import config

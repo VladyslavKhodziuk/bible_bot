@@ -30,7 +30,9 @@ def _admins(monkeypatch):
 
 
 def _handler():
-    return next(h for h in feedback.router.message.handlers if h.callback is feedback.relay_admin_reply)
+    return next(
+        h for h in feedback.router.message.handlers if h.callback is feedback.relay_admin_reply
+    )
 
 
 @pytest.mark.parametrize(("from_id", "expected"), [(ADMIN, True), (USER, False)])

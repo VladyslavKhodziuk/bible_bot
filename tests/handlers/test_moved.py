@@ -50,14 +50,17 @@ async def test_any_old_callback_gets_answer_and_moved(data):
     cb.from_user.id = 7
     cb.data = data
     cb.answer = AsyncMock()
-    cb.bot.send_message = AsyncMock()
-    await moved.any_callback(cb)
+    bot = MagicMock()
+    bot.send_message = AsyncMock()
+    await moved.any_callback(cb, bot)
     cb.answer.assert_awaited_once()
-    _assert_moved(cb.bot.send_message, config.DEFAULT_LANG)
-    assert cb.bot.send_message.await_args.kwargs["chat_id"] == 7
+    _assert_moved(bot.send_message, config.DEFAULT_LANG)
+    assert bot.send_message.await_args.kwargs["chat_id"] == 7
 
 
-@pytest.mark.parametrize(("chat_type", "expected"), [("private", True), ("group", False), ("supergroup", False)])
+@pytest.mark.parametrize(
+    ("chat_type", "expected"), [("private", True), ("group", False), ("supergroup", False)]
+)
 async def test_messages_handled_only_in_private_chats(chat_type, expected):
     msg = _message()
     msg.chat.type = chat_type
@@ -66,7 +69,9 @@ async def test_messages_handled_only_in_private_chats(chat_type, expected):
     assert passed is expected
 
 
-@pytest.mark.parametrize(("status", "word"), [("started", "запущена"), ("running", "идёт"), ("done", "уже была")])
+@pytest.mark.parametrize(
+    ("status", "word"), [("started", "запущена"), ("running", "идёт"), ("done", "уже была")]
+)
 async def test_broadcast_command_reports_status(monkeypatch, status, word):
     start = MagicMock(return_value=status)
     monkeypatch.setattr(moved.scheduler, "start_moved_broadcast", start)

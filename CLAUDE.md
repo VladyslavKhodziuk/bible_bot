@@ -100,10 +100,10 @@ Env vars (loaded by `config.py` via `python-dotenv`):
 Tests and checks (CI: `.github/workflows/ci.yml`, jobs `python` / `web` / `e2e`):
 
 ```bash
-venv/bin/python -m pytest -q --cov --cov-fail-under=90      # coverage gate: api/*, services/{errors,reading_service,bookmark_service,counter_display,prayer_request_service,ai_pastor_service}.py
-venv/bin/ruff check api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py services/prayer_request_service.py services/ai_pastor_service.py tests            # ruff is enforced only on new paths; legacy code is not clean yet
-venv/bin/ruff format --check api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py services/prayer_request_service.py services/ai_pastor_service.py tests scripts/verify_data.py scripts/anonymize_db.py scripts/e2e_server.py scripts/export_openapi.py   # CI checks formatting too — run it before every push (same path list as .github/workflows/ci.yml)
-venv/bin/mypy api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py services/prayer_request_service.py services/ai_pastor_service.py                        # strict only for these; list them explicitly
+venv/bin/python -m pytest -q --cov --cov-fail-under=90      # coverage gate: api/*, services/{errors,reading_service,bookmark_service,counter_display,prayer_request_service,ai_pastor_service,webapp_link}.py, handlers/{moved,start}.py
+venv/bin/ruff check api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py services/prayer_request_service.py services/ai_pastor_service.py services/webapp_link.py handlers/moved.py handlers/start.py tests            # ruff is enforced only on new paths; legacy code is not clean yet
+venv/bin/ruff format --check api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py services/prayer_request_service.py services/ai_pastor_service.py services/webapp_link.py handlers/moved.py handlers/start.py tests scripts/verify_data.py scripts/anonymize_db.py scripts/e2e_server.py scripts/export_openapi.py   # CI checks formatting too — run it before every push (same path list as .github/workflows/ci.yml)
+venv/bin/mypy api services/errors.py services/reading_service.py services/bookmark_service.py services/counter_display.py services/prayer_request_service.py services/ai_pastor_service.py services/webapp_link.py handlers/moved.py handlers/start.py                        # strict only for these; list them explicitly
 cd webapp && pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm build
 ```
 

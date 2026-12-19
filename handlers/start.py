@@ -15,11 +15,14 @@ router = Router()
 
 @router.message(CommandStart())
 async def cmd_start(message: Message) -> None:
+    sender = message.from_user
+    if sender is None:
+        return
     user, is_new = await UserService.get_or_create(
-        message.from_user.id,
-        username=message.from_user.username,
-        first_name=message.from_user.first_name,
-        language_code=message.from_user.language_code,
+        sender.id,
+        username=sender.username,
+        first_name=sender.first_name,
+        language_code=sender.language_code,
     )
     lang = user.lang
     name = html.escape(user.first_name or "друг")

@@ -3,6 +3,8 @@
 Подключается последним в main.py — всё, что не поймали /start, платежи, реплай админа и chatid.
 """
 
+from typing import Any
+
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, Message
@@ -17,7 +19,7 @@ from services.webapp_link import app_markup
 router = Router()
 
 
-async def _moved(tg_id: int) -> dict:
+async def _moved(tg_id: int) -> dict[str, Any]:
     """Текст и кнопка «переехал» на языке пользователя (неизвестный — DEFAULT_LANG)."""
     user = await UserService.get(tg_id)
     lang = user.lang if user else DEFAULT_LANG
@@ -38,14 +40,17 @@ _BROADCAST_REPLY = {
 @router.message(Command("broadcast_moved"), is_admin)
 async def cmd_broadcast_moved(message: Message, bot: Bot) -> None:
     """Админ: разово разослать всем «переехал» и убрать старую reply-клавиатуру."""
-    await message.answer(_BROADCAST_REPLY[scheduler.start_moved_broadcast(bot, message.from_user.id)])
+    if message.from_user is not None:
+        status = scheduler.start_moved_broadcast(bot, message.from_user.id)
+        await message.answer(_BROADCAST_REPLY[status])
 
 
 @router.callback_query()
-async def any_callback(callback: CallbackQuery) -> None:
+async def any_callback(callback: CallbackQuery, bot: Bot) -> None:
     await callback.answer()
     # В личку по tg_id: старое сообщение с кнопкой может быть InaccessibleMessage.
-    await callback.bot.send_message(chat_id=callback.from_user.id, **await _moved(callback.from_user.id))
+    tg_id = callback.from_user.id
+    await bot.send_message(chat_id=tg_id, **await _moved(tg_id))
 
 
 @router.message(F.chat.type == "private")

@@ -80,7 +80,9 @@ def _forbidden(text: str) -> TelegramForbiddenError:
 async def test_user_who_never_started_bot_keeps_notifications() -> None:
     await _user()
     bot = _bot()
-    bot.send_message.side_effect = _forbidden("Forbidden: bot can't initiate conversation with a user")
+    bot.send_message.side_effect = _forbidden(
+        "Forbidden: bot can't initiate conversation with a user"
+    )
     await scheduler._deliver(bot, TG, "notif_verse", "тест", text="x")
     user = await UserService.get(TG)
     assert user.notifications_enabled and user.prayer_notifications_enabled

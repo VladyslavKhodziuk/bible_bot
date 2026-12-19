@@ -12,8 +12,7 @@ from api.app import create_app
 from api.server import build_server
 from config import API_PORT, BOT_TOKEN, DATA_DIR, WEBAPP_DIST
 from database import PersistenceStatus, init_db, run_migrations, verify_persistence
-from handlers import start, menu, settings, read, verse, topics, pray, prayer_notifications, prayer_favorites, bookmarks, notifications, cabinet, feedback, search, plan, donate, ai_pastor, app_entry, chatid, freetext, reply_menu
-from handlers import help as help_cmd
+from handlers import chatid, donate, feedback, moved, start
 from services.plan_service import PlanService
 from services.scheduler import setup_scheduler
 from services.bible_service import BibleService
@@ -81,33 +80,13 @@ async def main():
     # Аналитика + throttling: один middleware видит каждое обновление
     dp.update.outer_middleware(AnalyticsMiddleware())
 
-    # Подключаем роутеры
-    # reply_menu — первым: постоянные reply-кнопки работают как глобальный
-    # «escape» даже изнутри FSM (точный матч ярлыка не перехватывает обычный ввод).
-    dp.include_router(reply_menu.router)
+    # Подключаем роутеры. Всё меню — в Mini App; в чате остаются /start, платежи Stars,
+    # реплай админа на фидбек и chatid. moved — последним: ловит любые старые кнопки и текст.
     dp.include_router(feedback.router)
     dp.include_router(donate.router)
     dp.include_router(start.router)
-    dp.include_router(menu.router)
-    dp.include_router(help_cmd.router)
-    dp.include_router(settings.router)
-    dp.include_router(read.router)
-    dp.include_router(verse.router)
-    dp.include_router(topics.router)
-    dp.include_router(pray.router)
-    dp.include_router(prayer_notifications.router)
-    dp.include_router(prayer_favorites.router)
-    dp.include_router(bookmarks.router)
-    dp.include_router(notifications.router)
-    dp.include_router(cabinet.router)
-    dp.include_router(search.router)
-    dp.include_router(plan.router)
-    dp.include_router(ai_pastor.router)
-    dp.include_router(app_entry.router)
-    # chatid — перед freetext, чтобы первым ловить пересылки (F.forward_origin)
     dp.include_router(chatid.router)
-    # freetext — самым последним: ловит весь необработанный ввод (catch-all)
-    dp.include_router(freetext.router)
+    dp.include_router(moved.router)
 
     # Команды и username — best-effort: кратковременный сетевой обрыв на старте
     # не должен мешать боту подняться (start_polling сам переподключится).
