@@ -94,7 +94,7 @@
 
 **Решение владельца по кнопке «Поделиться»:** пока оставить адрес бота в `VITE_BOT_URL` (сборка); имя бота из `/api/me` не делаем.
 **Остаётся:** полный прогон один раз после правок (pytest+cov, ruff, mypy, pnpm lint/tsc/test/build, e2e с `E2E_PYTHON`), проверка руками локально (см. ниже), затем этап 2 «Главная» в той же ветке. В `main` — только в конце MVP и только по «да» владельца. Не пушить, `bot.db` не трогать.
-Рабочая копия: `/home/vlady/code/github.com/VladyslavKhodziuk/bible_bot_stage1` (git worktree, ветка `feature/mini-app-stage-1-bible`); venv только в основной папке `bible_bot/venv`. Журнал решений (вне git): `.superpowers/sdd/2026-12-19-mini-app-stage-1-bible/progress.md`. Правила владельца (скиллы ponytail, TDD, Telegram Mini App, python-best-practices; тесты раз в конце этапа) — в `CLAUDE.md`.
+Правила в `CLAUDE.md` переписаны (начало сессии, таблица скиллов, конец сессии); Stop-хук `scripts/handoff_check.sh` не даёт закончить ход, пока `HANDOFF.md` не обновлён.\nРабочая копия: `/home/vlady/code/github.com/VladyslavKhodziuk/bible_bot_stage1` (git worktree, ветка `feature/mini-app-stage-1-bible`); venv только в основной папке `bible_bot/venv`. Журнал решений (вне git): `.superpowers/sdd/2026-12-19-mini-app-stage-1-bible/progress.md`. Правила владельца (скиллы ponytail, TDD, Telegram Mini App, python-best-practices; тесты раз в конце этапа) — в `CLAUDE.md`.
 
 ## Локальный запуск для проверки руками
 

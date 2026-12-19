@@ -9,7 +9,8 @@ venv/
 .venv/
 .idea/
 .vscode/.env
-.claude/
+.claude/*
+!.claude/settings.json
 data/*.log
 scripts/_cache/
 
