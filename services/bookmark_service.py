@@ -69,8 +69,9 @@ class BookmarkService:
                     Bookmark.chapter == chapter,
                     Bookmark.verse == verse,
                 )
+                .order_by(Bookmark.id)
             )
-            return result.scalar_one_or_none()
+            return result.scalars().first()
 
     @staticmethod
     async def get_by_id(user_id: int, bookmark_id: int) -> Bookmark | None:

@@ -3,8 +3,8 @@ import { apiFetch } from './client'
 import type { components } from './schema'
 
 export type BookmarkOut = components['schemas']['BookmarkOut']
-export type BookmarksOut = components['schemas']['BookmarksOut']
-export type BookmarkIn = components['schemas']['BookmarkIn']
+type BookmarksOut = components['schemas']['BookmarksOut']
+type BookmarkIn = components['schemas']['BookmarkIn']
 
 const json = (method: string, body: unknown): RequestInit => ({
   method,

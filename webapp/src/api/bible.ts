@@ -3,13 +3,12 @@ import { apiFetch } from './client'
 import type { components } from './schema'
 
 type S = components['schemas']
-export type TranslationOut = S['TranslationOut']
-export type TranslationsOut = S['TranslationsOut']
+type TranslationsOut = S['TranslationsOut']
 export type BookOut = S['BookOut']
 export type ChapterOut = S['ChapterOut']
-export type ReadIn = S['ReadIn']
+type ReadIn = S['ReadIn']
 export type ReadOut = S['ReadOut']
-export type SearchOut = S['SearchOut']
+type SearchOut = S['SearchOut']
 
 const chapterOptions = (translation: string, abbrev: string, chapter: number) => ({
   queryKey: ['chapter', translation, abbrev, chapter],
@@ -28,7 +27,7 @@ export function useTranslations() {
 export function useBooks(translation: string) {
   return useQuery({
     queryKey: ['books', translation],
-    queryFn: async () => (await apiFetch<{ items: BookOut[] }>(`/api/bible/${translation}/books`)).items,
+    queryFn: async () => (await apiFetch<S['BooksOut']>(`/api/bible/${translation}/books`)).items,
     staleTime: Infinity,
   })
 }

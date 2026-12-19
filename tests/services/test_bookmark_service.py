@@ -88,3 +88,14 @@ async def test_list_remove_and_is_bookmarked() -> None:
     assert not await BookmarkService.remove_by_id(OTHER, b.id)
     assert await BookmarkService.remove_by_id(TG, b.id)
     assert await BookmarkService.count_for_user(TG) == 0
+
+
+async def test_get_tolerates_duplicate_rows() -> None:
+    await _user()
+    async with async_session() as s:
+        await s.execute(
+            insert(Bookmark), [{"user_id": TG, "abbrev": "jn", "chapter": 3, "verse": 16}] * 2
+        )
+        await s.commit()
+    bm = await BookmarkService.get(TG, "jn", 3, 16)
+    assert bm is not None and bm.id == 1

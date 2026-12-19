@@ -100,7 +100,7 @@ E2E_PORT=8080 venv/bin/python scripts/e2e_server.py       # API + SPA на 127.0
 # в другой вкладке (живая правка фронтенда): cd webapp && VITE_BOT_URL=https://t.me/<бот> pnpm dev
 ```
 
-- Переменные e2e-сервера: `E2E_BOT_TOKEN` (по умолчанию `123456:E2E-TOKEN`), `E2E_PORT` (8090); `VITE_BOT_URL` читается при сборке/`pnpm dev` (без неё кнопки «Поделиться» нет).
+- Переменные e2e-сервера: `E2E_BOT_TOKEN` (по умолчанию `123456:E2E-TOKEN`), `E2E_PORT` (8090); `VITE_BOT_URL` читается при сборке/`pnpm dev` только из `webapp/.env` или из экспорта в шелле (корневой `.env` не читается; на Railway — build-переменная); без неё кнопки «Поделиться» нет.
 - Открыть без Telegram можно только с подписанным `initData` и подменой `TelegramWebviewProxy` (как в `webapp/e2e/fixtures.ts`); проще посмотреть экран в Playwright: `cd webapp && pnpm exec playwright test --headed --project=mobile-light`.
 - `pnpm dev` проксирует `/api` на `localhost:8080` (поэтому `E2E_PORT=8080`); для Playwright порт остаётся 8090.
 - Для живого бота: `.env` с настоящими `BOT_TOKEN`, `GEMINI_API_KEY`, `WEBAPP_URL` (https, например туннель) и отдельная копия БД через `BOT_DATA_DIR`.

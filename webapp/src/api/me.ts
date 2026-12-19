@@ -18,6 +18,6 @@ export function useUpdateTranslation() {
         body: JSON.stringify({ translation }),
       }),
     onSuccess: () =>
-      Promise.all(['me', 'chapter', 'bookmarks'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+      Promise.all(['me', 'chapter', 'bookmarks', 'topic'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   })
 }

@@ -4,6 +4,7 @@ import { server } from '../test/server'
 import { TestProviders } from '../test/TestProviders'
 import { useSearch, useChapter } from './bible'
 import { useUpdateTranslation } from './me'
+import { useTopic } from './topics'
 
 test('useSearch does not fetch for queries shorter than 2 chars', async () => {
   let calls = 0
@@ -48,4 +49,16 @@ test('useUpdateTranslation PATCHes settings', async () => {
   const { result } = renderHook(() => useUpdateTranslation(), { wrapper: TestProviders })
   await act(() => result.current.mutateAsync('en_kjv'))
   expect(body).toEqual({ translation: 'en_kjv' })
+})
+
+test('useUpdateTranslation refetches topic verses', async () => {
+  let calls = 0
+  server.use(
+    http.get('/api/topics/:id', () => (calls++, HttpResponse.json({ verses: [] }))),
+    http.patch('/api/me/settings', () => HttpResponse.json({})),
+  )
+  const { result } = renderHook(() => ({ topic: useTopic('faith'), upd: useUpdateTranslation() }), { wrapper: TestProviders })
+  await waitFor(() => expect(result.current.topic.isSuccess).toBe(true))
+  await act(() => result.current.upd.mutateAsync('en_kjv'))
+  await waitFor(() => expect(calls).toBe(2))
 })

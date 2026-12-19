@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { apiFetch } from './client'
 import type { components } from './schema'
 
-export type TopicOut = components['schemas']['TopicOut']
-export type TopicDetailOut = components['schemas']['TopicDetailOut']
+type TopicOut = components['schemas']['TopicOut']
+type TopicDetailOut = components['schemas']['TopicDetailOut']
 
 export function useTopics() {
   return useQuery({

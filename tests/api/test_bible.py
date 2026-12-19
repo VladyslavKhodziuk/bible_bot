@@ -58,10 +58,10 @@ async def test_books_ru_desp_matches_service(client: httpx.AsyncClient) -> None:
     assert len(r.json()["items"]) == len(BibleService.get_books_for_translation("ru_desp"))
 
 
-async def test_chapter_basic_and_cache_header(client: httpx.AsyncClient) -> None:
+async def test_chapter_basic_and_no_cache_header(client: httpx.AsyncClient) -> None:
     r = await client.get("/api/bible/ru_synodal/gn/1", headers=H)
     assert r.status_code == 200
-    assert r.headers["cache-control"] == "private, max-age=300"
+    assert "max-age" not in r.headers.get("cache-control", "")  # в ответе закладки юзера
     b = r.json()
     assert len(b["verses"]) == 31
     assert b["book_name"] == "Бытие"

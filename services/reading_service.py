@@ -46,13 +46,3 @@ class ReadingService:
                 select(func.count()).select_from(ChapterRead).where(ChapterRead.user_id == tg_id)
             )
         return int(n or 0)
-
-    @staticmethod
-    async def read_chapters(tg_id: int, abbrev: str) -> set[int]:
-        async with async_session() as session:
-            rows = await session.scalars(
-                select(ChapterRead.chapter).where(
-                    ChapterRead.user_id == tg_id, ChapterRead.abbrev == abbrev
-                )
-            )
-            return set(rows)

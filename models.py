@@ -71,7 +71,7 @@ class ChapterRead(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(BigInteger, index=True)  # tg_id юзера
+    user_id: Mapped[int] = mapped_column(BigInteger)  # tg_id юзера
     abbrev: Mapped[str] = mapped_column(String(10))
     chapter: Mapped[int] = mapped_column()
     first_read_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

@@ -60,18 +60,6 @@ async def test_touch_called_each_time() -> None:
     assert second.same_day and not second.streak_grew and second.count == 1
 
 
-async def test_read_chapters_per_book() -> None:
-    await _user()
-    for ch in (1, 3):
-        await ReadingService.mark_opened(TG, "ru_synodal", "Gen", ch)
-    await ReadingService.mark_opened(TG, "ru_synodal", "Exod", 5)
-    await _user(888)
-    await ReadingService.mark_opened(888, "ru_synodal", "Gen", 2)
-    assert await ReadingService.read_chapters(TG, "Gen") == {1, 3}
-    assert await ReadingService.read_chapters(TG, "Exod") == {5}
-    assert await ReadingService.read_chapters(TG, "Lev") == set()
-
-
 async def test_unknown_user_returns_empty_result() -> None:
     res = await ReadingService.mark_opened(999, "ru_synodal", "Gen", 1)
     assert not res.streak_grew and not res.same_day and res.count == 0

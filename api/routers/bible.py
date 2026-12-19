@@ -154,7 +154,6 @@ async def chapter(
         if ch == chapter:
             marks.setdefault(v, bm.id)  # список свежими сверху: дубль — новейшая
 
-    response.headers["Cache-Control"] = "private, max-age=300"
     return ChapterOut(
         translation=translation,
         abbrev=abbrev,

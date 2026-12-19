@@ -122,7 +122,6 @@ async def test_reading_position_updated(client: httpx.AsyncClient) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        _body(translation="zz_xx"),
         _body("xx"),
         _body(chapter=0),
         _body(chapter=51),
@@ -168,3 +167,8 @@ async def test_explained_persists(client: httpx.AsyncClient) -> None:
     await client.post("/api/me/counter/explained", headers=H)
     async with async_session() as s:
         assert await s.scalar(select(User.streak_explained).where(User.tg_id == 42)) is True
+
+
+async def test_unknown_translation_is_422(client: httpx.AsyncClient) -> None:
+    r = await client.post("/api/bible/read", json=_body(translation="zz_xx"), headers=H)
+    assert r.status_code == 422

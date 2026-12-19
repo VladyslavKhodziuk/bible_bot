@@ -193,6 +193,8 @@ python scripts/anonymize_db.py bot-2026-12-18.db bot-anon.db
    Для кнопки «Поделиться» стиха задай **build-переменную** Railway
    `VITE_BOT_URL=https://t.me/<username_бота>` (читается при сборке
    фронтенда; без неё кнопки «Поделиться» нет). После изменения нужен редеплой.
+   Локально: `webapp/.env` (`VITE_BOT_URL=https://t.me/<бот>`) или `export` перед
+   `pnpm build`/`pnpm dev`; корневой `.env` Vite не читает.
 3. **BotFather.** Регистрация Mini App в @BotFather (`/newapp`, Menu Button)
    — шаг Stage 8 (публичный запуск); до тех пор приложение открывается только
    через `/app` для `ADMIN_IDS` (inline-кнопка `web_app` регистрации не требует).

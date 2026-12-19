@@ -76,7 +76,7 @@ class ChapterOut(BaseModel):
 
 
 class ReadIn(BaseModel):
-    translation: str
+    translation: KnownTranslation
     abbrev: str = Field(max_length=10)
     chapter: int
     verse: int = Field(default=1, ge=1)
