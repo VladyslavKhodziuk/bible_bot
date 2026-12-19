@@ -1,4 +1,5 @@
 import asyncio
+import threading
 import time
 from typing import Any
 
@@ -77,7 +78,10 @@ async def test_search_requires_auth(client: httpx.AsyncClient) -> None:
 async def test_search_does_not_block_loop(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    threads: list[threading.Thread] = []
+
     def slow(*_: Any, **__: Any) -> list[dict[str, Any]]:
+        threads.append(threading.current_thread())
         time.sleep(0.3)
         return []
 
@@ -88,3 +92,5 @@ async def test_search_does_not_block_loop(
     r = await client.get("/api/health")
     assert r.status_code == 200 and time.perf_counter() - t < 0.2
     assert (await slow_req).json()["total"] == 0
+    # на цикле поиск выполнился бы в главном потоке
+    assert threads and threads[0] is not threading.main_thread()

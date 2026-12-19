@@ -89,7 +89,7 @@ async def search(
         raise NotFound
     # полный скан Библии: в поток, чтобы не блокировать polling
     found = await asyncio.to_thread(BibleService.search, q, translation, SEARCH_LIMIT, testament)
-    needle = q.lower()
+    needle = q.lower()  # индексы из text.lower(): для кириллицы/латиницы длина не меняется
     items = [
         SearchHitOut(
             abbrev=h["abbrev"],
