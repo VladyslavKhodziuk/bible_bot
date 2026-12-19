@@ -48,7 +48,10 @@ export function Donate() {
   }
 
   const copy = (phone: string) =>
-    void navigator.clipboard?.writeText(phone).then(() => setMsg({ text: t('app.profile.donate_copied'), error: false }))
+    void navigator.clipboard
+      ?.writeText(phone)
+      .then(() => setMsg({ text: t('app.profile.donate_copied'), error: false }))
+      .catch(() => undefined) // the number stays visible on the button
 
   const method = (m: DonateMethodOut) =>
     m.url ? (

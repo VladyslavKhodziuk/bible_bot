@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { useStartPlan } from '../../api/plans'
+import { usePlans, useStartPlan } from '../../api/plans'
 import { useMe } from '../../api/me'
 import { usePlanHistory, useResumePlan } from '../../api/profile'
 import { fromUtc } from '../../lib/time'
@@ -15,6 +15,7 @@ export function PlanHistory() {
   useBackButton('/profile')
   const lang = useMe().data?.lang
   const q = usePlanHistory()
+  const plans = usePlans().data
   const start = useStartPlan()
   const resume = useResumePlan()
   if (q.isError)
@@ -23,6 +24,13 @@ export function PlanHistory() {
   const date = (iso: string) => fromUtc(iso).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' })
   const go = { onSuccess: () => nav('/plans', { replace: true }) }
   const err = start.error ?? resume.error
+  // 409: either the active-plans limit or the plan is already running
+  const errorText = (e: Error) =>
+    !(e instanceof ApiError && e.status === 409)
+      ? t('app.error.generic')
+      : plans && plans.active.length >= plans.max_active
+        ? t('app.plans.limit_reached', { max: plans.max_active })
+        : t('app.plans.error_conflict')
   return (
     <section className="screen profile">
       <h1>{t('app.profile.history_title')}</h1>
@@ -49,9 +57,7 @@ export function PlanHistory() {
           </li>
         ))}
       </ul>
-      {err && (
-        <p role="alert">{err instanceof ApiError && err.status === 409 ? t('app.plans.limit_reached', { max: 3 }) : t('app.error.generic')}</p>
-      )}
+      {err && <p role="alert">{errorText(err)}</p>}
     </section>
   )
 }
