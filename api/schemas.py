@@ -12,6 +12,7 @@ from pydantic import (
 
 from config import DONATE_STARS_MAX, DONATE_STARS_MIN
 from services import timezones
+from services.ai_pastor_service import MAX_QUESTION_LENGTH, MIN_QUESTION_LENGTH
 from services.bible_service import TRANSLATIONS
 from services.counter_display import CounterKind
 from services.feedback_service import MIN_TEXT_LENGTH
@@ -492,3 +493,39 @@ class FeedbackIn(BaseModel):
     text: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=MIN_TEXT_LENGTH, max_length=2000)
     ]
+
+
+# ── ИИ Пастырь ───────────────────────────────────────────────────────────────
+
+
+class AiMessageOut(BaseModel):
+    question: str
+    answer: str
+    is_crisis: bool
+    created_at: datetime
+
+
+class AiStatusOut(BaseModel):
+    consented: bool
+    limit: int
+    remaining: int
+    history: list[AiMessageOut]
+
+
+class AiAskIn(BaseModel):
+    text: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=MIN_QUESTION_LENGTH,
+            max_length=MAX_QUESTION_LENGTH,
+        ),
+    ]
+
+
+class AiAnswerOut(BaseModel):
+    """answer=None — модель недоступна, попытка не потрачена."""
+
+    answer: str | None
+    is_crisis: bool
+    remaining: int

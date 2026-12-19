@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from api.auth import Unauthorized
 from api.middleware import ApiObservabilityMiddleware
 from api.routers import (
+    ai,
     bible,
     bookmarks,
     donate,
@@ -107,6 +108,7 @@ def create_app(*, static_dir: Path | None = None, bot: Bot | None = None) -> Fas
     app.include_router(prayers.router, prefix="/api")
     app.include_router(donate.router, prefix="/api")
     app.include_router(feedback.router, prefix="/api")
+    app.include_router(ai.router, prefix="/api")
     app.include_router(i18n.router, prefix="/api")
     app.add_middleware(ApiObservabilityMiddleware)
     if static_dir is not None and static_dir.is_dir():
