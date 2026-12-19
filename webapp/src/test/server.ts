@@ -7,6 +7,7 @@ export const i18nUk = {
   'app.tabs.plans': 'Плани',
   'app.tabs.prayers': 'Молитви',
   'app.tabs.profile': 'Профіль',
+  'app.tabs.pastor': 'Пастир',
   'app.greeting.morning': 'Доброго ранку',
   'app.greeting.day': 'Добрий день',
   'app.greeting.evening': 'Добрий вечір',

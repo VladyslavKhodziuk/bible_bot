@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { BookOpen, CalendarCheck, HandHeart, Home, User, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarCheck, HandHeart, Home, MessageCircleHeart, User, type LucideIcon } from 'lucide-react'
 import { useT } from '../i18n/useT'
 
 const TABS: { to: string; key: string; Icon: LucideIcon }[] = [
@@ -7,6 +7,7 @@ const TABS: { to: string; key: string; Icon: LucideIcon }[] = [
   { to: '/bible', key: 'app.tabs.bible', Icon: BookOpen },
   { to: '/plans', key: 'app.tabs.plans', Icon: CalendarCheck },
   { to: '/prayers', key: 'app.tabs.prayers', Icon: HandHeart },
+  { to: '/pastor', key: 'app.tabs.pastor', Icon: MessageCircleHeart },
   { to: '/profile', key: 'app.tabs.profile', Icon: User },
 ]
 
