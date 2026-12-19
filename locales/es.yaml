@@ -317,6 +317,37 @@ app:
     days_one: "{count} día con la Palabra"
     days_other: "{count} días con la Palabra"
 
+  plans:
+    title: "Mis planes"
+    recommended: "Recomendados"
+    empty_active: "Aún no tienes planes activos. Elige uno abajo."
+    filter_all: "Todos"
+    filter_short: "Cortos"
+    filter_long: "Largos"
+    in_progress: "En curso"
+    start: "Empezar plan"
+    limit_reached: "Puedes seguir hasta {max} planes a la vez. Deja uno primero."
+    already_started: "Este plan ya está en curso."
+    day_of: "Día {day} de {total}"
+    mark_done: "Marcar el día"
+    done_today: "Todo leído por hoy"
+    eta: "Final hacia el {date}"
+    notification: "Recordatorio"
+    notif_on: "Recordarme"
+    notif_time: "Hora"
+    abandon: "Dejar el plan"
+    abandon_confirm: "¿Dejar el plan «{name}»? Podrás retomarlo más tarde."
+    finished_title: "¡Plan completado! 🎉"
+    day_marked: "Día {day} marcado"
+    first_days: "Primeros días"
+    today_readings: "Lectura de hoy"
+    milestone_25: "🌱 ¡Un cuarto del camino — 25%! Sigue así."
+    milestone_50: "🔥 ¡La mitad del plan — 50%! Muy bien."
+    milestone_75: "💪 ¡Ya el 75%! La meta está cerca."
+    error_conflict: "No se pudo: el plan ha cambiado. Actualiza la pantalla."
+    days_one: "{count} día"
+    days_other: "{count} días"
+
 faq:
   title: |-
     ❓ <b>Preguntas frecuentes</b>

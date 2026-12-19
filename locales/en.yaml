@@ -315,6 +315,37 @@ app:
     days_one: "{count} day with the Word"
     days_other: "{count} days with the Word"
 
+  plans:
+    title: "My plans"
+    recommended: "Recommended"
+    empty_active: "No active plans yet. Pick one below."
+    filter_all: "All"
+    filter_short: "Short"
+    filter_long: "Long"
+    in_progress: "In progress"
+    start: "Start plan"
+    limit_reached: "You can follow up to {max} plans at once. Drop one first."
+    already_started: "This plan is already in progress."
+    day_of: "Day {day} of {total}"
+    mark_done: "Mark day done"
+    done_today: "All read for today"
+    eta: "Finish around {date}"
+    notification: "Reminder"
+    notif_on: "Remind me"
+    notif_time: "Time"
+    abandon: "Drop plan"
+    abandon_confirm: "Drop the plan “{name}”? You can resume it later."
+    finished_title: "Plan completed! 🎉"
+    day_marked: "Day {day} marked"
+    first_days: "First days"
+    today_readings: "Today's reading"
+    milestone_25: "🌱 A quarter of the way — 25%! Keep going."
+    milestone_50: "🔥 Halfway there — 50%! Well done."
+    milestone_75: "💪 75% already! The finish is close."
+    error_conflict: "That did not work: the plan has changed. Refresh the screen."
+    days_one: "{count} day"
+    days_other: "{count} days"
+
 faq:
   title: |-
     ❓ <b>Frequently asked questions</b>

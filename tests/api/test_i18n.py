@@ -25,7 +25,7 @@ def _app_only(lang: str) -> set[str]:
     return {
         k
         for k in export_app_strings(lang)
-        if k.startswith("app.") and not k.startswith(("app.bible.", "app.home."))
+        if k.startswith("app.") and not k.startswith(("app.bible.", "app.home.", "app.plans."))
     }
 
 
@@ -34,7 +34,7 @@ def _all_keys(lang: str) -> set[str]:
     return {
         k
         for k in export_app_strings(lang)
-        if not k.startswith(("app.bible.chapters_", "app.home.days_"))
+        if not k.startswith(("app.bible.chapters_", "app.home.days_", "app.plans.days_"))
     }
 
 
@@ -114,3 +114,19 @@ def test_home_keys_present(lang: str) -> None:
     got = {k[len("app.home.") :] for k in export_app_strings(lang) if k.startswith("app.home.")}
     forms = {f"days_{f}" for f in _PLURAL.get(lang, ("one", "few", "many", "other"))}
     assert got == _HOME_KEYS | forms
+
+
+_PLANS_KEYS = {
+    "title", "recommended", "empty_active", "filter_all", "filter_short", "filter_long",
+    "in_progress", "start", "limit_reached", "already_started", "day_of", "mark_done",
+    "done_today", "eta", "notification", "notif_on", "notif_time", "abandon",
+    "abandon_confirm", "finished_title", "day_marked", "first_days", "today_readings",
+    "milestone_25", "milestone_50", "milestone_75", "error_conflict",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_plans_keys_present(lang: str) -> None:
+    got = {k[len("app.plans.") :] for k in export_app_strings(lang) if k.startswith("app.plans.")}
+    forms = {f"days_{f}" for f in _PLURAL.get(lang, ("one", "few", "many", "other"))}
+    assert got == _PLANS_KEYS | forms
