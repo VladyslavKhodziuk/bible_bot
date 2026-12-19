@@ -6,16 +6,22 @@ import pytest
 from aiogram.exceptions import TelegramForbiddenError
 from sqlalchemy import select
 
+import config
 from database import async_session
 from models import PlanProgress, User
 from services import scheduler
+from services.i18n import t
 from services.plan_service import PlanService
 
 TG = 777
 
 
+APP = "https://app.example.com"
+
+
 @pytest.fixture(autouse=True)
-def _plans() -> None:
+def _plans(monkeypatch) -> None:
+    monkeypatch.setattr(config, "WEBAPP_URL", APP)
     PlanService.load()
     from services.bible_service import BibleService
 
@@ -38,19 +44,22 @@ def _bot() -> MagicMock:
 
 
 def _buttons(call) -> list[tuple[str, str]]:
+    """(текст, url web_app); у пушей не должно быть callback-кнопок старого бота."""
     kb = call.kwargs["reply_markup"]
-    return [(b.text, b.callback_data) for row in kb.inline_keyboard for b in row]
+    buttons = [b for row in kb.inline_keyboard for b in row]
+    assert all(b.callback_data is None for b in buttons)
+    return [(b.text, b.web_app.url) for b in buttons]
 
 
-async def test_single_plan_keeps_old_push() -> None:
+async def test_single_plan_button_opens_its_progress_screen() -> None:
     user = await _user()
     p = await PlanService.activate(TG, "nt_30")
     bot = _bot()
     await scheduler._send_all(bot, [], [(p, user)], [])
     assert bot.send_message.await_count == 1
-    call = bot.send_message.await_args
-    assert any(cb.startswith("plan:read:") for _, cb in _buttons(call))
-    assert not any(cb.startswith("plan:open:") for _, cb in _buttons(call))
+    assert _buttons(bot.send_message.await_args) == [
+        (t("plan.menu_button", "ru"), f"{APP}/plans/progress/{p.id}")
+    ]
 
 
 async def test_two_plans_one_message_with_both_plans() -> None:
@@ -64,8 +73,10 @@ async def test_two_plans_one_message_with_both_plans() -> None:
     text = call.kwargs["text"]
     for pid in ("nt_30", "psalms_30"):
         assert PlanService.get_plan_name(pid, "ru") in text
-    cbs = [cb for _, cb in _buttons(call)]
-    assert f"plan:open:{a.id}" in cbs and f"plan:open:{b.id}" in cbs and "plan" in cbs
+    assert _buttons(call) == [
+        (f"📖 {PlanService.get_plan_name('nt_30', 'ru')}", f"{APP}/plans/progress/{a.id}"),
+        (f"📖 {PlanService.get_plan_name('psalms_30', 'ru')}", f"{APP}/plans/progress/{b.id}"),
+    ]
     assert len(text) < 4096
 
 

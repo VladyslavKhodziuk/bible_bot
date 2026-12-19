@@ -10,7 +10,7 @@ from aiogram import Bot
 from aiogram.exceptions import (
     TelegramForbiddenError, TelegramNetworkError, TelegramRetryAfter, TelegramServerError,
 )
-from aiogram.utils.keyboard import InlineKeyboardBuilder
+from aiogram.types import InlineKeyboardMarkup
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select, or_
 
@@ -30,6 +30,7 @@ from services.timezones import local_hhmm, local_today
 from services.i18n import t
 from services.share import prayer_share_link_html
 from services.user_service import UserService
+from services.webapp_link import app_button, app_markup
 from config import (
     REPORT_CHAT_ID, REPORT_TIME, ADMIN_IDS, MONTHLY_REPORT_DAY, CLEANUP_DAY,
     ALERT_MEM_THRESHOLD, ALERT_DISK_THRESHOLD,
@@ -74,8 +75,13 @@ async def _deliver(bot: Bot, tg_id: int, kind: str, context: str, **kwargs) -> N
             await asyncio.sleep(e.retry_after)
             await bot.send_message(chat_id=tg_id, parse_mode="HTML", **kwargs)
     except TelegramForbiddenError as e:
-        logger.info(f"{context}: юзер {tg_id} недоступен ({e}), отключаем пуши")
         AnalyticsService.record(tg_id, kind, "error")
+        # shortcut: различаем по тексту ошибки Telegram (кода нет); сменят текст — снова начнём отписывать.
+        if "can't initiate conversation" in str(e):
+            # Открыл Mini App без /start: писать нельзя, но пуши не выключаем навсегда.
+            logger.info(f"{context}: юзер {tg_id} не начинал диалог с ботом, пропускаем")
+            return
+        logger.info(f"{context}: юзер {tg_id} недоступен ({e}), отключаем пуши")
         await _unsubscribe(tg_id)
         return
     except Exception as e:
@@ -125,24 +131,11 @@ async def _send_verse_to_user(bot: Bot, user: User) -> None:
     parts.append(t("verse.counter.activity_cta", user.lang))
     text = "\n".join(parts)
 
-    builder = InlineKeyboardBuilder()
-    builder.button(
-        text=t("verse.read_btn", user.lang),
-        callback_data="verse:read",
+    markup = app_markup(
+        t("verse.open_chapter", user.lang), f"/bible/read/{verse['abbrev']}/{verse['chapter']}"
     )
-    builder.button(
-        text=t("verse.open_chapter", user.lang),
-        callback_data=f"read:ch:{verse['abbrev']}:{verse['chapter']}"
-    )
-    builder.button(
-        text=t("common.back_to_menu", user.lang),
-        callback_data="open_menu"
-    )
-    builder.adjust(1)
-
     await _deliver(
-        bot, user.tg_id, "notif_verse", "рассылка стиха дня",
-        text=text, reply_markup=builder.as_markup(),
+        bot, user.tg_id, "notif_verse", "рассылка стиха дня", text=text, reply_markup=markup,
     )
 
 
@@ -189,24 +182,10 @@ async def _send_prayer_to_user(bot: Bot, user: User) -> None:
         parts.append(share)
     text_body = "\n".join(parts)
 
-    builder = InlineKeyboardBuilder()
-    builder.button(
-        text=t("pray.amen_btn", user.lang),
-        callback_data="pray:amen",
-    )
-    builder.button(
-        text=t("pray.notif.push_open", user.lang),
-        callback_data="pray",
-    )
-    builder.button(
-        text=t("common.back_to_menu", user.lang),
-        callback_data="open_menu",
-    )
-    builder.adjust(1)
-
     await _deliver(
         bot, user.tg_id, "notif_prayer", "рассылка молитвы дня",
-        text=text_body, reply_markup=builder.as_markup(), disable_web_page_preview=True,
+        text=text_body, reply_markup=app_markup(t("pray.notif.push_open", user.lang), "/prayers"),
+        disable_web_page_preview=True,
     )
 
 
@@ -247,30 +226,24 @@ async def _send_plans_to_user(bot: Bot, user: User, progresses: list[PlanProgres
     if not items:
         return
 
-    builder = InlineKeyboardBuilder()
+    # Кнопка ведёт на экран прогресса плана в приложении; у нескольких планов — по кнопке на план.
     if len(items) == 1:
         progress, block = items[0]
         text = "\n".join(block)
-        # Кнопки: открыть каждую главу в изолированном режиме плана + переход на план
-        readings = PlanService.get_day_readings(progress.plan_id, progress.current_day)
-        for idx, r in enumerate(readings):
-            book_name = BibleService.get_book_name(r["abbrev"], user.lang)
-            builder.button(text=f"📖 {book_name} {r['chapter']}", callback_data=f"plan:read:{idx}")
-        builder.button(text=t("plan.menu_button", user.lang), callback_data="plan")
+        labels = [t("plan.menu_button", user.lang)]
         context = f"рассылка плана {progress.plan_id}, день {progress.current_day}"
     else:
-        # plan:open:<id> делает план «текущим» и открывает его экран в боте.
         text = "\n\n".join("\n".join(block) for _, block in items)
-        for progress, _ in items:
-            name = PlanService.get_plan_name(progress.plan_id, user.lang)
-            builder.button(text=f"📖 {name}", callback_data=f"plan:open:{progress.id}")
-        builder.button(text=t("plan.menu_button", user.lang), callback_data="plan")
+        labels = [f"📖 {PlanService.get_plan_name(p.plan_id, user.lang)}" for p, _ in items]
         context = "рассылка планов " + ",".join(str(p.plan_id) for p, _ in items)
-    builder.adjust(1)
-
-    await _deliver(
-        bot, user.tg_id, "notif_plan", context, text=text, reply_markup=builder.as_markup(),
+    buttons = [
+        app_button(label, f"/plans/progress/{p.id}") for label, (p, _) in zip(labels, items)
+    ]
+    markup = (
+        InlineKeyboardMarkup(inline_keyboard=[[b] for b in buttons if b]) if any(buttons) else None
     )
+
+    await _deliver(bot, user.tg_id, "notif_plan", context, text=text, reply_markup=markup)
 
 
 # ============ Health-check ресурсов ============
