@@ -316,6 +316,153 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HomeOut": {
+        "properties": {
+          "resume": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "plan": "#/components/schemas/ResumePlanOut",
+                    "position": "#/components/schemas/ResumePositionOut"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ResumePlanOut"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ResumePositionOut"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume"
+          },
+          "verse": {
+            "$ref": "#/components/schemas/HomeVerseOut"
+          },
+          "wisdom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeWisdomOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "verse",
+          "wisdom",
+          "resume"
+        ],
+        "title": "HomeOut",
+        "type": "object"
+      },
+      "HomeVerseOut": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "book_name": {
+            "title": "Book Name",
+            "type": "string"
+          },
+          "bookmark_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bookmark Id"
+          },
+          "chapter": {
+            "title": "Chapter",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "translation": {
+            "title": "Translation",
+            "type": "string"
+          },
+          "verse": {
+            "title": "Verse",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "abbrev",
+          "book_name",
+          "chapter",
+          "verse",
+          "text",
+          "translation",
+          "bookmark_id"
+        ],
+        "title": "HomeVerseOut",
+        "type": "object"
+      },
+      "HomeWisdomOut": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "book_name": {
+            "title": "Book Name",
+            "type": "string"
+          },
+          "chapter": {
+            "title": "Chapter",
+            "type": "integer"
+          },
+          "reflection": {
+            "title": "Reflection",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
+          "translation": {
+            "title": "Translation",
+            "type": "string"
+          },
+          "verse": {
+            "title": "Verse",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "abbrev",
+          "book_name",
+          "chapter",
+          "verse",
+          "text",
+          "translation",
+          "theme",
+          "reflection"
+        ],
+        "title": "HomeWisdomOut",
+        "type": "object"
+      },
       "MeOut": {
         "properties": {
           "chapters_read": {
@@ -452,6 +599,105 @@
           "chapters_read"
         ],
         "title": "ReadOut",
+        "type": "object"
+      },
+      "ResumePlanOut": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "book_name": {
+            "title": "Book Name",
+            "type": "string"
+          },
+          "chapter": {
+            "title": "Chapter",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "plan",
+            "enum": [
+              "plan"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "plan_name": {
+            "title": "Plan Name",
+            "type": "string"
+          },
+          "total_days": {
+            "title": "Total Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "plan_id",
+          "plan_name",
+          "day",
+          "total_days",
+          "percent",
+          "abbrev",
+          "book_name",
+          "chapter"
+        ],
+        "title": "ResumePlanOut",
+        "type": "object"
+      },
+      "ResumePositionOut": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "book_name": {
+            "title": "Book Name",
+            "type": "string"
+          },
+          "chapter": {
+            "title": "Chapter",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "position",
+            "enum": [
+              "position"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "translation": {
+            "title": "Translation",
+            "type": "string"
+          },
+          "verse": {
+            "title": "Verse",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "abbrev",
+          "book_name",
+          "chapter",
+          "verse",
+          "translation"
+        ],
+        "title": "ResumePositionOut",
         "type": "object"
       },
       "SearchHitOut": {
@@ -1270,6 +1516,53 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/home": {
+      "get": {
+        "description": "Данные Главной. Только чтение: «день со Словом» тут не засчитывается.",
+        "operationId": "get_home_api_home_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Home"
       }
     },
     "/api/i18n/{lang}": {

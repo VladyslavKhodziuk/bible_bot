@@ -155,3 +155,51 @@ class BookmarksOut(BaseModel):
     items: list[BookmarkOut]
     total: int
     max: int
+
+
+class HomeVerseOut(BaseModel):
+    abbrev: str
+    book_name: str
+    chapter: int
+    verse: int
+    text: str
+    translation: str
+    bookmark_id: int | None
+
+
+class HomeWisdomOut(BaseModel):
+    abbrev: str
+    book_name: str
+    chapter: int
+    verse: int
+    text: str
+    translation: str
+    theme: str
+    reflection: str
+
+
+class ResumePlanOut(BaseModel):
+    kind: Literal["plan"]
+    plan_id: str
+    plan_name: str
+    day: int
+    total_days: int
+    percent: int
+    abbrev: str
+    book_name: str
+    chapter: int
+
+
+class ResumePositionOut(BaseModel):
+    kind: Literal["position"]
+    abbrev: str
+    book_name: str
+    chapter: int
+    verse: int
+    translation: str
+
+
+class HomeOut(BaseModel):
+    verse: HomeVerseOut
+    wisdom: HomeWisdomOut | None
+    resume: Annotated[ResumePlanOut | ResumePositionOut | None, Field(discriminator="kind")]

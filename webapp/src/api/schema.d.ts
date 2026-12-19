@@ -142,6 +142,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Home
+         * @description Данные Главной. Только чтение: «день со Словом» тут не засчитывается.
+         */
+        get: operations["get_home_api_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/i18n/{lang}": {
         parameters: {
             query?: never;
@@ -351,6 +371,49 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HomeOut */
+        HomeOut: {
+            /** Resume */
+            resume: (components["schemas"]["ResumePlanOut"] | components["schemas"]["ResumePositionOut"]) | null;
+            verse: components["schemas"]["HomeVerseOut"];
+            wisdom: components["schemas"]["HomeWisdomOut"] | null;
+        };
+        /** HomeVerseOut */
+        HomeVerseOut: {
+            /** Abbrev */
+            abbrev: string;
+            /** Book Name */
+            book_name: string;
+            /** Bookmark Id */
+            bookmark_id: number | null;
+            /** Chapter */
+            chapter: number;
+            /** Text */
+            text: string;
+            /** Translation */
+            translation: string;
+            /** Verse */
+            verse: number;
+        };
+        /** HomeWisdomOut */
+        HomeWisdomOut: {
+            /** Abbrev */
+            abbrev: string;
+            /** Book Name */
+            book_name: string;
+            /** Chapter */
+            chapter: number;
+            /** Reflection */
+            reflection: string;
+            /** Text */
+            text: string;
+            /** Theme */
+            theme: string;
+            /** Translation */
+            translation: string;
+            /** Verse */
+            verse: number;
+        };
         /** MeOut */
         MeOut: {
             /** Chapters Read */
@@ -397,6 +460,48 @@ export interface components {
             milestone: number | null;
             /** Reading Days */
             reading_days: number;
+        };
+        /** ResumePlanOut */
+        ResumePlanOut: {
+            /** Abbrev */
+            abbrev: string;
+            /** Book Name */
+            book_name: string;
+            /** Chapter */
+            chapter: number;
+            /** Day */
+            day: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "plan";
+            /** Percent */
+            percent: number;
+            /** Plan Id */
+            plan_id: string;
+            /** Plan Name */
+            plan_name: string;
+            /** Total Days */
+            total_days: number;
+        };
+        /** ResumePositionOut */
+        ResumePositionOut: {
+            /** Abbrev */
+            abbrev: string;
+            /** Book Name */
+            book_name: string;
+            /** Chapter */
+            chapter: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "position";
+            /** Translation */
+            translation: string;
+            /** Verse */
+            verse: number;
         };
         /** SearchHitOut */
         SearchHitOut: {
@@ -821,6 +926,37 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    get_home_api_home_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
