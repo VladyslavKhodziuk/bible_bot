@@ -512,11 +512,11 @@ wisdom:
     self_control: "Self-control"
 
 bookmarks:
-  empty: "<b>⭐ My bookmarks</b>\n\nYou don't have any bookmarks yet.\n\nWhen you read a verse that touches you — tap <b>⭐ Bookmark</b>, and it will be saved here.\n\nYou can save up to 10 bookmarks."
-  title: "<b>⭐ My bookmarks</b>\n\nSaved: {count} of 10."
+  empty: "<b>⭐ My bookmarks</b>\n\nYou don't have any bookmarks yet.\n\nWhen you read a verse that touches you — tap <b>⭐ Bookmark</b>, and it will be saved here.\n\nYou can save up to {max} bookmarks."
+  title: "<b>⭐ My bookmarks</b>\n\nSaved: {count} of {max}."
   added: "⭐ Saved to bookmarks"
   removed: "💔 Removed from bookmarks"
-  limit_reached: "Limit reached: 10 of 10. Remove a bookmark to save a new one."
+  limit_reached: "Limit reached: {max} of {max}. Remove a bookmark to save a new one."
   add_button: "⭐ Bookmark"
   remove_button: "💔 Remove bookmark"
   open_chapter: "📖 Open chapter"

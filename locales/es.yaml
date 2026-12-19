@@ -515,11 +515,11 @@ wisdom:
     self_control: "El dominio propio"
 
 bookmarks:
-  empty: "<b>⭐ Mis favoritos</b>\n\nAún no tienes favoritos.\n\nCuando leas un versículo que te conmueva — toca <b>⭐ Guardar</b>, y se guardará aquí.\n\nPuedes guardar hasta 10 favoritos."
-  title: "<b>⭐ Mis favoritos</b>\n\nGuardados: {count} de 10."
+  empty: "<b>⭐ Mis favoritos</b>\n\nAún no tienes favoritos.\n\nCuando leas un versículo que te conmueva — toca <b>⭐ Guardar</b>, y se guardará aquí.\n\nPuedes guardar hasta {max} favoritos."
+  title: "<b>⭐ Mis favoritos</b>\n\nGuardados: {count} de {max}."
   added: "⭐ Guardado en favoritos"
   removed: "💔 Eliminado de favoritos"
-  limit_reached: "Límite alcanzado: 10 de 10. Elimina uno para guardar otro."
+  limit_reached: "Límite alcanzado: {max} de {max}. Elimina uno para guardar otro."
   add_button: "⭐ Guardar"
   remove_button: "💔 Quitar de favoritos"
   open_chapter: "📖 Abrir capítulo"

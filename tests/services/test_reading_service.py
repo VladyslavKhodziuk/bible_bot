@@ -46,9 +46,7 @@ async def test_position_upsert() -> None:
     await ReadingService.mark_opened(TG, "ru_synodal", "Gen", 1)
     await ReadingService.mark_opened(TG, "en_kjv", "John", 3, verse=16)
     async with async_session() as s:
-        rows = (
-            await s.scalars(select(ReadingPosition).where(ReadingPosition.user_id == TG))
-        ).all()
+        rows = (await s.scalars(select(ReadingPosition).where(ReadingPosition.user_id == TG))).all()
     assert len(rows) == 1
     pos = rows[0]
     assert (pos.translation, pos.abbrev, pos.chapter, pos.verse) == ("en_kjv", "John", 3, 16)

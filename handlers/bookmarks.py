@@ -3,7 +3,7 @@ from aiogram import Router, F
 from aiogram.types import CallbackQuery
 
 from services.user_service import UserService
-from services.bookmark_service import BookmarkService
+from services.bookmark_service import MAX_BOOKMARKS, BookmarkService
 from services.bible_service import BibleService
 from services.i18n import t
 from keyboards.bookmarks import (
@@ -38,7 +38,7 @@ async def _show_bookmarks_page(callback: CallbackQuery, page: int):
 
     if total == 0:
         await callback.message.edit_text(
-            t("bookmarks.empty", lang),
+            t("bookmarks.empty", lang, max=MAX_BOOKMARKS),
             reply_markup=bookmarks_list_keyboard([], 0, 0, lang)
         )
         await callback.answer()
@@ -50,7 +50,7 @@ async def _show_bookmarks_page(callback: CallbackQuery, page: int):
         offset=page * BOOKMARKS_PER_PAGE,
     )
 
-    text = t("bookmarks.title", lang, count=total)
+    text = t("bookmarks.title", lang, count=total, max=MAX_BOOKMARKS)
 
     await callback.message.edit_text(
         text,
@@ -125,7 +125,7 @@ async def toggle_add_bookmark(callback: CallbackQuery):
 
     result = await BookmarkService.add(callback.from_user.id, abbrev, chapter, verse)
     if result is None:
-        await callback.answer(t("bookmarks.limit_reached", lang), show_alert=True)
+        await callback.answer(t("bookmarks.limit_reached", lang, max=MAX_BOOKMARKS), show_alert=True)
     else:
         await callback.answer(t("bookmarks.added", lang), show_alert=False)
 

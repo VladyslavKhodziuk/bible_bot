@@ -228,6 +228,33 @@ class BibleService:
         return chapter, verse, cls.get_verse(abbrev, chapter, verse, translation)
 
     @classmethod
+    def convert_ref(
+        cls, abbrev: str, chapter: int, verse: int, src: str, dst: str
+    ) -> tuple[int, int]:
+        """Номер стиха из перевода `src` → тот же стих в переводе `dst`.
+
+        src → канонический: обратный поиск по карте `src` (запись, чей
+        фактический номер совпал). Если таких записей несколько — номер
+        неоднозначен, берём как есть. Канонический → `dst`: прямая карта.
+        Нет записи — номер совпадает. Книга не меняется.
+        """
+        if src == dst:
+            return chapter, verse
+        prefix = f"{abbrev} "
+        hits = [
+            key[len(prefix):]
+            for key, mapped in cls._versification_map.get(src, {}).items()
+            if key.startswith(prefix) and mapped[0] == chapter and mapped[1] == verse
+        ]
+        if len(hits) == 1:
+            ch, v = hits[0].split(":")
+            chapter, verse = int(ch), int(v)
+        mapped = cls._versification_map.get(dst, {}).get(f"{abbrev} {chapter}:{verse}")
+        if mapped:
+            return mapped[0], mapped[1]
+        return chapter, verse
+
+    @classmethod
     def get_books(cls, testament: str | None = None) -> list[dict]:
         """Получить список книг (опционально по завету: 'ot' или 'nt')."""
         result = []

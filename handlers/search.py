@@ -9,7 +9,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
 from services.user_service import UserService
-from services.bookmark_service import BookmarkService
+from services.bookmark_service import MAX_BOOKMARKS, BookmarkService
 from services.bible_service import BibleService, alphabet_matches_translation
 from services.i18n import t
 from keyboards.search import (
@@ -388,7 +388,7 @@ async def toggle_bookmark_from_detail(callback: CallbackQuery, state: FSMContext
             user.tg_id, verse["abbrev"], verse["chapter"], verse["verse"]
         )
         if result is None:
-            await callback.answer(t("bookmarks.limit_reached", lang), show_alert=True)
+            await callback.answer(t("bookmarks.limit_reached", lang, max=MAX_BOOKMARKS), show_alert=True)
             new_is_bm = False
         else:
             await callback.answer(t("bookmarks.added", lang))
