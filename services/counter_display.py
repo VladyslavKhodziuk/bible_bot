@@ -1,9 +1,11 @@
+from typing import Any, Literal
+
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from services.counter_service import CounterResult, CounterService
-from services.prayer_counter_service import PrayerCounterResult
 from services.i18n import t
+from services.prayer_counter_service import PrayerCounterResult
 
 
 def format_counter_indicator(count: int, lang: str) -> str:
@@ -102,35 +104,45 @@ def with_donate_addendum(milestone_text: str, lang: str) -> str:
 # само отправление и mark_explained делает вызывающий (verse/read/scheduler),
 # поэтому ветки решения не расходятся между интерактивом и рассылкой.
 
+CounterKind = Literal["onboarding", "milestone", "progress"]
+
+
+def counter_kind(result: CounterResult, lang: str) -> CounterKind | None:
+    """Какую карточку показать после засчитанного дня (для API и бота).
+
+    Приоритет: онбординг (если ещё не показывали) → веха → обычный день роста.
+    Веха без текста в локали → ``None`` (как в боте: ничего не показываем).
+    """
+    if not result.already_explained:
+        return "onboarding"
+    if result.milestone_reached:
+        return "milestone" if get_milestone_message(result.milestone_reached, lang) else None
+    if result.streak_grew:
+        return "progress"
+    return None
+
+
 def build_counter_extra(
     result: CounterResult, lang: str
 ) -> tuple[str, InlineKeyboardMarkup, bool] | None:
-    """Доп. сообщение после засчитанного дня чтения.
+    """Доп. сообщение после засчитанного дня чтения; ветку выбирает ``counter_kind``.
 
-    Приоритет: онбординг (если ещё не показывали) → веха → обычный день роста.
     ``is_onboarding=True`` сигналит вызывающему вызвать ``mark_explained``.
     """
-    if not result.already_explained:
+    kind = counter_kind(result, lang)
+    dismiss = build_dismiss_keyboard(lang, dismiss_key="counter.onboarding_button")
+    if kind == "onboarding":
+        return t("counter.onboarding", lang), dismiss, True
+    if kind == "milestone":
+        msg = get_milestone_message(result.milestone_reached or 0, lang)
+        assert msg is not None  # counter_kind уже проверил, что текст вехи есть
         return (
-            t("counter.onboarding", lang),
-            build_dismiss_keyboard(lang, dismiss_key="counter.onboarding_button"),
-            True,
-        )
-    if result.milestone_reached:
-        msg = get_milestone_message(result.milestone_reached, lang)
-        if msg:
-            return (
-                with_donate_addendum(msg, lang),
-                build_milestone_keyboard(lang, dismiss_key="counter.onboarding_button"),
-                False,
-            )
-        return None
-    if result.streak_grew:
-        return (
-            get_daily_progress_message(result.count, lang),
-            build_dismiss_keyboard(lang, dismiss_key="counter.onboarding_button"),
+            with_donate_addendum(msg, lang),
+            build_milestone_keyboard(lang, dismiss_key="counter.onboarding_button"),
             False,
         )
+    if kind == "progress":
+        return get_daily_progress_message(result.count, lang), dismiss, False
     return None
 
 
@@ -167,7 +179,9 @@ def build_prayer_extra(
     return None
 
 
-async def send_counter_extras(message, user_id: int, counter_result, lang: str):
+async def send_counter_extras(
+    message: Any, user_id: int, counter_result: CounterResult, lang: str
+) -> None:
     """
     Отправляет доп. сообщение после засчитанного дня (онбординг / веха /
     обычный день роста). Что именно показать решает общий билдер

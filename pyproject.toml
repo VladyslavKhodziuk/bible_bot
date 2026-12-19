@@ -18,7 +18,7 @@ ignore_missing_imports = true
 
 # Строго — только для нового кода; список расширяется по мере переноса сервисов.
 [[tool.mypy.overrides]]
-module = ["api", "api.*", "services.errors", "services.reading_service"]
+module = ["api", "api.*", "services.errors", "services.reading_service", "services.counter_display"]
 strict = true
 
 # Старый нетипизированный код, который импортирует api/: его ошибки не блокируют.

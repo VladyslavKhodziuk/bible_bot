@@ -17,7 +17,7 @@ MILESTONES = [3, 7, 30, 100, 200, 365, 500, 1000]
 class CounterResult:
     """Результат обновления счётчика — что произошло и нужно ли что-то сказать юзеру."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.count: int = 0
         self.is_first_time: bool = False        # самый первый засчитанный день
         self.already_explained: bool = False    # онбординг счётчика уже показывали
