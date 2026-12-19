@@ -1,13 +1,13 @@
 import logging
 from typing import Annotated, get_args
 
-from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import LabeledPrice
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 import config
 from api.auth import current_user
+from api.bot import require_bot
 from api.middleware import throttle
 from api.schemas import (
     DonateMethodOut,
@@ -58,9 +58,7 @@ async def get_options(user: Annotated[User, Depends(current_user)]) -> DonateOpt
 async def stars_invoice(
     body: StarsInvoiceIn, request: Request, user: Annotated[User, Depends(current_user)]
 ) -> InvoiceOut:
-    bot: Bot | None = request.app.state.bot
-    if bot is None:
-        raise HTTPException(status_code=503)
+    bot = require_bot(request)
     lang = user.lang if user.lang in _LANGS else config.DEFAULT_LANG
     try:
         url = await bot.create_invoice_link(

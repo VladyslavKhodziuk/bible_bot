@@ -14,6 +14,7 @@ from config import DONATE_STARS_MAX, DONATE_STARS_MIN
 from services import timezones
 from services.bible_service import TRANSLATIONS
 from services.counter_display import CounterKind
+from services.feedback_service import MIN_TEXT_LENGTH
 
 
 class ErrorOut(BaseModel):
@@ -464,3 +465,13 @@ class StarsInvoiceIn(BaseModel):
 
 class InvoiceOut(BaseModel):
     url: str
+
+
+# ── Обратная связь ───────────────────────────────────────────────────────────
+
+
+class FeedbackIn(BaseModel):
+    kind: Literal["idea", "bug", "review", "question"]
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=MIN_TEXT_LENGTH, max_length=2000)
+    ]

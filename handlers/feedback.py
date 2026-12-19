@@ -9,7 +9,9 @@ from aiogram.types import CallbackQuery, Message
 
 from config import ADMIN_IDS, FEEDBACK_CHAT_IDS
 from services.user_service import UserService
-from services.feedback_service import FeedbackService, KIND_IDEA, KIND_BUG, KIND_REVIEW, KIND_QUESTION
+from services.feedback_service import (
+    FeedbackService, KIND_IDEA, KIND_BUG, KIND_REVIEW, KIND_QUESTION, MIN_TEXT_LENGTH, notify_admins,
+)
 from services.i18n import t
 from services.cabinet_text import cabinet_text
 from keyboards.feedback import cancel_keyboard, after_idea_keyboard, after_review_keyboard
@@ -25,9 +27,6 @@ class FeedbackState(StatesGroup):
     waiting_for_review = State()
     waiting_for_question = State()
 
-
-# Минимальная длина сообщения, чтобы считать его осмысленным
-MIN_TEXT_LENGTH = 5
 
 # Маппинг: тип фидбека → (FSM-состояние, ключ промпта, ключ благодарности)
 FEEDBACK_CONFIG = {
@@ -167,7 +166,11 @@ async def _receive_feedback(message: Message, state: FSMContext, bot: Bot, kind:
 
     # Уведомление админу + (для вопросов и идей) сохраняем relay-маппинг,
     # чтобы reply админа в группе долетел до автора.
-    await _notify_admin(bot, message.from_user, lang, kind, text)
+    u = message.from_user
+    await notify_admins(
+        bot, user_id=u.id, username=u.username, first_name=u.first_name,
+        lang=lang, kind=kind, text=text,
+    )
 
 
 # ============ Ответ админа пользователю через reply ============
@@ -231,81 +234,3 @@ async def relay_admin_reply(message: Message, bot: Bot):
         await message.reply(t("faq.ask.delivery_ok", "ru"))
     except Exception:
         pass
-
-
-async def _notify_admin(bot: Bot, tg_user, lang: str, kind: str, text: str):
-    """Шлём уведомление о новом фидбеке.
-
-    Каждый тип уходит в свою Telegram-группу (если её ID задан в конфиге),
-    иначе — всем админам в личку. Для каждого успешно доставленного в ГРУППУ
-    сообщения сохраняется FeedbackRelay — это нужно, чтобы ответ админа
-    (reply на бот-сообщение в группе) был переадресован пользователю в ЛС.
-    """
-    kind_emoji = {"idea": "💡", "bug": "🐞", "review": "😊", "question": "❓"}
-    kind_label = {"idea": "ИДЕЯ", "bug": "БАГ", "review": "ОТЗЫВ", "question": "ВОПРОС"}
-
-    emoji = kind_emoji.get(kind, "📨")
-    label = kind_label.get(kind, kind.upper())
-
-    # Имя/юзернейм для опознания. Экранируем — first_name юзера может содержать
-    # <, >, & и сломать разбор HTML (тогда фидбек не дойдёт до админа).
-    user_display = html.escape(tg_user.first_name or "Юзер")
-    if tg_user.username:
-        user_display += f" (@{tg_user.username})"
-    user_display += f" [id:{tg_user.id}]"
-
-    # В отзывах прячем данные отправителя и язык под спойлер (раскрывается по клику)
-    if kind == KIND_REVIEW:
-        info_block = (
-            f"От: <tg-spoiler>{user_display}</tg-spoiler>\n"
-            f"Язык: <tg-spoiler>{lang}</tg-spoiler>"
-        )
-    else:
-        info_block = (
-            f"От: {user_display}\n"
-            f"Язык: {lang}"
-        )
-
-    # Хэштеги для быстрой фильтрации в группе.
-    hashtag = {"idea": "#идея", "bug": "#баг", "review": "#отзыв", "question": "#вопрос"}.get(kind, "")
-    hashtag_line = f"\n\n{hashtag}" if hashtag else ""
-
-    # Для вопросов — короткая подсказка админу: ответить reply'ем на это сообщение.
-    reply_hint = ""
-    if kind == KIND_QUESTION:
-        reply_hint = "\n\n<i>↩ Ответьте reply'ем на это сообщение — текст уйдёт автору в ЛС.</i>"
-
-    admin_text = (
-        f"{emoji} <b>Новый {label}</b>\n\n"
-        f"{info_block}\n\n"
-        f"<i>{html.escape(text)}</i>"
-        f"{reply_hint}"
-        f"{hashtag_line}"
-    )
-
-    # Если для типа задана группа — шлём в неё, иначе в личку админам
-    group_chat_id = FEEDBACK_CHAT_IDS.get(kind)
-    # Вопросы дополнительно мапим на группу «идей», если своей нет.
-    if not group_chat_id and kind == KIND_QUESTION:
-        group_chat_id = FEEDBACK_CHAT_IDS.get(KIND_IDEA)
-
-    targets = [group_chat_id] if group_chat_id else ADMIN_IDS
-
-    for target in targets:
-        try:
-            sent = await bot.send_message(target, admin_text, parse_mode="HTML")
-        except Exception as e:
-            logger.warning(f"Не удалось отправить уведомление ({kind}) в {target}: {e}")
-            continue
-
-        # Сохраняем relay и для группы, и для ЛС админа — чтобы reply админа
-        # долетел до автора в обоих случаях. Для DM `group_chat_id` поля = tg_id админа.
-        try:
-            await FeedbackService.save_relay(
-                group_chat_id=target,
-                group_message_id=sent.message_id,
-                user_tg_id=tg_user.id,
-                kind=kind,
-            )
-        except Exception as e:
-            logger.warning(f"Не удалось сохранить FeedbackRelay ({kind}) {target}/{sent.message_id}: {e}")
