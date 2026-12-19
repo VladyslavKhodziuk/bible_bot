@@ -1,5 +1,5 @@
 """Хэндлер раздела 'AI Пастырь' — согласие, FSM ожидания вопроса, ответ AI."""
-from config import DEFAULT_LANG
+from config import DEFAULT_LANG, DEFAULT_TZ
 import logging
 
 from aiogram import Router, F, Bot
@@ -9,16 +9,23 @@ from aiogram.types import CallbackQuery, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from services.user_service import UserService
-from services.ai_pastor_service import AIPastorService, DAILY_LIMIT
+from services.ai_pastor_service import (
+    DAILY_LIMIT,
+    MAX_QUESTION_LENGTH,
+    MIN_QUESTION_LENGTH,
+    AIPastorService,
+    fallback_message,
+)
+from services.errors import LimitExceeded
 from services.i18n import t
 
 logger = logging.getLogger(__name__)
 router = Router()
 
 
-# Минимальная длина осмысленного вопроса
-MIN_QUESTION_LENGTH = 5
-MAX_QUESTION_LENGTH = 1000
+
+def _tz(user) -> str:
+    return user.timezone if user else DEFAULT_TZ
 
 
 class AIPastorState(StatesGroup):
@@ -79,7 +86,7 @@ async def show_ai_pastor(callback: CallbackQuery, state: FSMContext):
         return
 
     # 2) Лимит
-    can, remaining = await AIPastorService.can_make_request(user_id)
+    can, remaining = await AIPastorService.can_make_request(user_id, _tz(user))
     if not can:
         await callback.message.edit_text(
             t("ai_pastor.limit_reached", lang, limit=DAILY_LIMIT),
@@ -108,7 +115,7 @@ async def give_consent(callback: CallbackQuery, state: FSMContext):
 
     await AIPastorService.give_consent(user_id)
 
-    can, remaining = await AIPastorService.can_make_request(user_id)
+    can, remaining = await AIPastorService.can_make_request(user_id, _tz(user))
     if not can:
         await callback.message.edit_text(
             t("ai_pastor.limit_reached", lang, limit=DAILY_LIMIT),
@@ -154,7 +161,7 @@ async def ask_more(callback: CallbackQuery, state: FSMContext):
     user = await UserService.get(user_id)
     lang = user.lang if user else DEFAULT_LANG
 
-    can, remaining = await AIPastorService.can_make_request(user_id)
+    can, remaining = await AIPastorService.can_make_request(user_id, _tz(user))
     if not can:
         await callback.message.edit_text(
             t("ai_pastor.limit_reached", lang, limit=DAILY_LIMIT),
@@ -192,7 +199,7 @@ async def receive_question(message: Message, state: FSMContext, bot: Bot):
         return
 
     # Повторная проверка лимита (на случай гонок)
-    can, _ = await AIPastorService.can_make_request(user_id)
+    can, _ = await AIPastorService.can_make_request(user_id, _tz(user))
     if not can:
         await state.clear()
         await message.answer(
@@ -208,20 +215,14 @@ async def receive_question(message: Message, state: FSMContext, bot: Bot):
     thinking_msg = await message.answer(t("ai_pastor.thinking", lang))
     await bot.send_chat_action(message.chat.id, "typing")
 
+    error_key = None
     try:
-        response_text, is_crisis = await AIPastorService.send_request(
-            user_id=user_id,
-            user_message=text,
-            lang=lang,
-        )
+        result = await AIPastorService.ask(user_id, text, lang, _tz(user))
+    except LimitExceeded:
+        error_key = "ai_pastor.limit_reached"
     except Exception:
         logger.exception("Неожиданная ошибка AI Пастыря")
-        try:
-            await thinking_msg.delete()
-        except Exception:
-            pass
-        await message.answer(t("ai_pastor.error", lang), reply_markup=_limit_keyboard(lang))
-        return
+        error_key = "ai_pastor.error"
 
     # Удаляем «думаю...»
     try:
@@ -229,8 +230,16 @@ async def receive_question(message: Message, state: FSMContext, bot: Bot):
     except Exception:
         pass
 
-    # Считаем сколько осталось ПОСЛЕ этого запроса
-    _, remaining = await AIPastorService.can_make_request(user_id)
+    if error_key is not None:
+        await message.answer(
+            t(error_key, lang, limit=DAILY_LIMIT), reply_markup=_limit_keyboard(lang)
+        )
+        return
+
+    remaining = result.remaining
+    is_crisis = result.is_crisis
+    # Модель недоступна — заглушка, попытка не потрачена
+    response_text = result.answer if result.answer is not None else fallback_message(lang)
 
     # Префикс для кризисных
     if is_crisis:

@@ -18,7 +18,7 @@ ignore_missing_imports = true
 
 # Строго — только для нового кода; список расширяется по мере переноса сервисов.
 [[tool.mypy.overrides]]
-module = ["api", "api.*", "services.errors", "services.reading_service", "services.counter_display", "services.bookmark_service", "services.prayer_request_service"]
+module = ["api", "api.*", "services.errors", "services.reading_service", "services.counter_display", "services.bookmark_service", "services.prayer_request_service", "services.ai_pastor_service"]
 strict = true
 
 # Старый нетипизированный код, который импортирует api/: его ошибки не блокируют.
@@ -31,4 +31,4 @@ follow_imports = "silent"
 source = ["api", "services"]
 
 [tool.coverage.report]
-include = ["api/*", "services/errors.py", "services/reading_service.py", "services/bookmark_service.py", "services/counter_display.py", "services/prayer_request_service.py"]
+include = ["api/*", "services/errors.py", "services/reading_service.py", "services/bookmark_service.py", "services/counter_display.py", "services/prayer_request_service.py", "services/ai_pastor_service.py"]
