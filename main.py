@@ -124,7 +124,8 @@ async def main():
     server = None
     if persistence is PersistenceStatus.OK:
         server = build_server(
-            create_app(static_dir=WEBAPP_DIST if WEBAPP_DIST.is_dir() else None), port=API_PORT
+            create_app(static_dir=WEBAPP_DIST if WEBAPP_DIST.is_dir() else None, bot=bot),
+            port=API_PORT,
         )
     else:
         logger.critical(

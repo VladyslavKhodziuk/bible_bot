@@ -2,6 +2,7 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
+from aiogram import Bot
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
@@ -9,7 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.auth import Unauthorized
 from api.middleware import ApiObservabilityMiddleware
-from api.routers import bible, bookmarks, health, home, i18n, me, plans, prayers, topics
+from api.routers import bible, bookmarks, donate, health, home, i18n, me, plans, prayers, topics
 from api.schemas import ErrorOut
 from api.static import mount_static
 from services.errors import Conflict, Forbidden, LimitExceeded, NotFound, Throttled
@@ -72,8 +73,9 @@ async def _internal(request: Request, exc: Exception) -> JSONResponse:
     return _error(500, "internal")
 
 
-def create_app(*, static_dir: Path | None = None) -> FastAPI:
+def create_app(*, static_dir: Path | None = None, bot: Bot | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.bot = bot  # нужен только для инвойсов Stars; None → 503
     app.add_exception_handler(NotFound, _not_found)
     app.add_exception_handler(Forbidden, _forbidden)
     app.add_exception_handler(LimitExceeded, _limit_exceeded)
@@ -91,6 +93,7 @@ def create_app(*, static_dir: Path | None = None) -> FastAPI:
     app.include_router(home.router, prefix="/api")
     app.include_router(plans.router, prefix="/api")
     app.include_router(prayers.router, prefix="/api")
+    app.include_router(donate.router, prefix="/api")
     app.include_router(i18n.router, prefix="/api")
     app.add_middleware(ApiObservabilityMiddleware)
     if static_dir is not None and static_dir.is_dir():

@@ -10,6 +10,7 @@ from pydantic import (
     model_validator,
 )
 
+from config import DONATE_STARS_MAX, DONATE_STARS_MIN
 from services import timezones
 from services.bible_service import TRANSLATIONS
 from services.counter_display import CounterKind
@@ -434,3 +435,32 @@ class PrayerRequestsOut(BaseModel):
     items: list[PrayerRequestOut]
     total: int
     max: int
+
+
+# ── Донаты ───────────────────────────────────────────────────────────────────
+
+
+class DonateMethodOut(BaseModel):
+    kind: Literal["monobank", "bizum", "revolut", "paypal", "crypto"]
+    url: str | None = None  # внешняя ссылка; у Bizum её нет
+    phone: str | None = None  # только Bizum: номер для копирования
+
+
+class StarPresetOut(BaseModel):
+    stars: int
+    usd: int
+
+
+class DonateOptionsOut(BaseModel):
+    presets: list[StarPresetOut]
+    min_stars: int
+    max_stars: int
+    methods: list[DonateMethodOut]
+
+
+class StarsInvoiceIn(BaseModel):
+    amount: Annotated[int, Field(ge=DONATE_STARS_MIN, le=DONATE_STARS_MAX)]
+
+
+class InvoiceOut(BaseModel):
+    url: str

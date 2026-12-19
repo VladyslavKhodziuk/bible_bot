@@ -125,6 +125,40 @@ export interface paths {
         patch: operations["update_note_api_bookmarks__bookmark_id__patch"];
         trace?: never;
     };
+    "/api/donate/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Options */
+        get: operations["get_options_api_donate_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/donate/stars-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stars Invoice */
+        post: operations["stars_invoice_api_donate_stars_invoice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -703,6 +737,29 @@ export interface components {
              */
             result: "completed" | "plan_finished" | "already_today";
         };
+        /** DonateMethodOut */
+        DonateMethodOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "monobank" | "bizum" | "revolut" | "paypal" | "crypto";
+            /** Phone */
+            phone?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /** DonateOptionsOut */
+        DonateOptionsOut: {
+            /** Max Stars */
+            max_stars: number;
+            /** Methods */
+            methods: components["schemas"]["DonateMethodOut"][];
+            /** Min Stars */
+            min_stars: number;
+            /** Presets */
+            presets: components["schemas"]["StarPresetOut"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -750,6 +807,11 @@ export interface components {
             translation: string;
             /** Verse */
             verse: number;
+        };
+        /** InvoiceOut */
+        InvoiceOut: {
+            /** Url */
+            url: string;
         };
         /** MeOut */
         MeOut: {
@@ -1120,6 +1182,18 @@ export interface components {
             timezone?: string | null;
             /** Translation */
             translation?: string | null;
+        };
+        /** StarPresetOut */
+        StarPresetOut: {
+            /** Stars */
+            stars: number;
+            /** Usd */
+            usd: number;
+        };
+        /** StarsInvoiceIn */
+        StarsInvoiceIn: {
+            /** Amount */
+            amount: number;
         };
         /** TimezoneOut */
         TimezoneOut: {
@@ -1496,6 +1570,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookmarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_options_api_donate_options_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonateOptionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stars_invoice_api_donate_stars_invoice_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StarsInvoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOut"];
                 };
             };
             /** @description Validation Error */

@@ -418,6 +418,82 @@
         "title": "CompleteDayOut",
         "type": "object"
       },
+      "DonateMethodOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "monobank",
+              "bizum",
+              "revolut",
+              "paypal",
+              "crypto"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "DonateMethodOut",
+        "type": "object"
+      },
+      "DonateOptionsOut": {
+        "properties": {
+          "max_stars": {
+            "title": "Max Stars",
+            "type": "integer"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/DonateMethodOut"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "min_stars": {
+            "title": "Min Stars",
+            "type": "integer"
+          },
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/StarPresetOut"
+            },
+            "title": "Presets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "presets",
+          "min_stars",
+          "max_stars",
+          "methods"
+        ],
+        "title": "DonateOptionsOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -576,6 +652,19 @@
           "reflection"
         ],
         "title": "HomeWisdomOut",
+        "type": "object"
+      },
+      "InvoiceOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "InvoiceOut",
         "type": "object"
       },
       "MeOut": {
@@ -1684,6 +1773,39 @@
         "title": "SettingsIn",
         "type": "object"
       },
+      "StarPresetOut": {
+        "properties": {
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          },
+          "usd": {
+            "title": "Usd",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stars",
+          "usd"
+        ],
+        "title": "StarPresetOut",
+        "type": "object"
+      },
+      "StarsInvoiceIn": {
+        "properties": {
+          "amount": {
+            "maximum": 2500.0,
+            "minimum": 1.0,
+            "title": "Amount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "StarsInvoiceIn",
+        "type": "object"
+      },
       "TimezoneOut": {
         "properties": {
           "label": {
@@ -2435,6 +2557,108 @@
           }
         },
         "summary": "Update Note"
+      }
+    },
+    "/api/donate/options": {
+      "get": {
+        "operationId": "get_options_api_donate_options_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DonateOptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Options"
+      }
+    },
+    "/api/donate/stars-invoice": {
+      "post": {
+        "operationId": "stars_invoice_api_donate_stars_invoice_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarsInvoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stars Invoice"
       }
     },
     "/api/health": {
