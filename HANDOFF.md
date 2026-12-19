@@ -356,8 +356,11 @@ venv/bin/python scripts/export_openapi.py > webapp/openapi.json && (cd webapp &&
 - Не проверено: телефон в настоящем Telegram (шесть вкладок, клавиатура поверх поля ввода, haptics), настоящий ответ Gemini (в т.ч. что `gemini-2.5-flash` на бесплатном уровне теперь отвечает моделью `gemini-3.5-flash-lite`, и дневной потолок бесплатного уровня в AI Studio), CI на GitHub, бот-ИИ руками после переноса на `ask`.
 - Отложено: брони, оставшиеся после падения процесса, тратят попытку до очистки сроком хранения (`shortcut` в `_reserve`); ответ модели с `<`/`>` в тексте теряет фрагмент между ними (срезаем теги); в боте ответ модели по-прежнему уходит с `parse_mode=HTML` (как было).
 
+- Ревью скиллами после этапа (по просьбе владельца): `ponytail:ponytail-review` нашёл — у `google-genai` нет таймаута по умолчанию, зависший вызов держал бронь и `_in_flight` (пользователь получал 429 до рестарта); исправлено 96bb34a (`_CALL_TIMEOUT = 30` с через `asyncio.wait_for`). `devops:security-basics` — замечаний нет. `verification-before-completion`: pytest 446 passed, покрытие 97,26 %; ruff/format/mypy/openapi зелёные; Playwright 15 passed, 1 skipped.
+
 ### Уроки этапа 6
 
+- **Скиллы вызывать ДО работы по таблице CLAUDE.md** — в этапе 6 бэкенд-скиллы, `ponytail-review` и `verification-before-completion` были пропущены, владелец заметил; ревью пришлось делать задним числом.
 - **vitest и словарь:** текст из истории рисуется раньше словаря — подписи через `t()` проверять `findByText`, не `getByText` (иначе тест мигает, ловилось 1 из 9 прогонов).
 - **e2e:** у каждого spec свой `userOffset` (занято: 100 bible, 200 home, 300 plans, 400 prayers, 500 profile, 600 pastor); язык e2e-пользователя — `uk`.
 - **Смоук-тест** перечисляет вкладки — при новой вкладке править `e2e/smoke.spec.ts` и `TabBar.test.tsx`.
