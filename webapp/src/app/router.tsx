@@ -9,7 +9,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/bible" element={<Bible />} />
+      <Route path="/bible/*" element={<Bible />} />
       <Route path="/plans" element={<Plans />} />
       <Route path="/prayers" element={<Prayers />} />
       <Route path="/profile" element={<Profile />} />

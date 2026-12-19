@@ -1,10 +1,10 @@
-import { useT } from '../i18n/useT'
+import { Route, Routes } from 'react-router-dom'
+import { BibleHome } from './bible/BibleHome'
 
 export function Bible() {
-  const t = useT()
   return (
-    <section className="screen">
-      <h1>{t('app.tabs.bible')}</h1>
-    </section>
+    <Routes>
+      <Route index element={<BibleHome />} />
+    </Routes>
   )
 }
