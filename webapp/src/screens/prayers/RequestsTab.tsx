@@ -6,7 +6,7 @@ import { useT } from '../../i18n/useT'
 import { Loading } from '../bible/Loading'
 import { ScreenError } from '../bible/ScreenError'
 import { useMainButton } from '../plans/lib'
-import { matchesQuery } from './lib'
+import { fromUtc, matchesQuery } from './lib'
 
 export function RequestsTab() {
   const t = useT()
@@ -76,9 +76,9 @@ export function RequestsTab() {
                   {r.tag && `${t(`app.prayers.tag_${r.tag}`)} · `}
                   {r.answered_at
                     ? t('app.prayers.answered_on', {
-                        date: new Date(r.answered_at).toLocaleDateString(me.lang, { day: 'numeric', month: 'long' }),
+                        date: fromUtc(r.answered_at).toLocaleDateString(me.lang, { day: 'numeric', month: 'long' }),
                       })
-                    : new Date(r.created_at).toLocaleDateString(me.lang, { day: 'numeric', month: 'long' })}
+                    : fromUtc(r.created_at).toLocaleDateString(me.lang, { day: 'numeric', month: 'long' })}
                 </span>
               </Link>
             </li>
