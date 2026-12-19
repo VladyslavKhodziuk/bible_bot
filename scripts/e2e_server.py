@@ -34,6 +34,7 @@ import models  # noqa: E402,F401  (регистрирует таблицы)
 from api.app import create_app  # noqa: E402
 from database import engine, init_db, run_migrations  # noqa: E402
 from services.bible_service import BibleService  # noqa: E402
+from services.plan_service import PlanService  # noqa: E402
 from services.topic_service import TopicService  # noqa: E402
 
 
@@ -47,6 +48,7 @@ async def main() -> None:
     await run_migrations()
     BibleService.load()
     TopicService.load()
+    PlanService.load()
     app = create_app(static_dir=dist)
     config = uvicorn.Config(app, host="127.0.0.1", port=E2E_PORT, log_level="warning")
     server = uvicorn.Server(config)
