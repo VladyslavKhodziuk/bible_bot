@@ -2,13 +2,13 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.auth import Unauthorized
-from api.middleware import ApiObservabilityMiddleware, throttle
+from api.middleware import ApiObservabilityMiddleware
 from api.routers import bible, bookmarks, health, home, i18n, me, plans, topics
 from api.schemas import ErrorOut
 from api.static import mount_static
@@ -84,10 +84,10 @@ def create_app(*, static_dir: Path | None = None) -> FastAPI:
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _internal)
     app.include_router(health.router, prefix="/api")
-    app.include_router(me.router, prefix="/api", dependencies=[Depends(throttle)])
+    app.include_router(me.router, prefix="/api")
     app.include_router(bible.router, prefix="/api")
-    app.include_router(topics.router, prefix="/api", dependencies=[Depends(throttle)])
-    app.include_router(bookmarks.router, prefix="/api", dependencies=[Depends(throttle)])
+    app.include_router(topics.router, prefix="/api")
+    app.include_router(bookmarks.router, prefix="/api")
     app.include_router(home.router, prefix="/api")
     app.include_router(plans.router, prefix="/api")
     app.include_router(i18n.router, prefix="/api")

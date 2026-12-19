@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response, status
 
 from api.auth import current_user
+from api.middleware import throttle
 from api.schemas import BookmarkIn, BookmarkNoteIn, BookmarkOut, BookmarksOut
 from models import Bookmark, User
 from services.bible_service import BibleService
@@ -36,7 +37,7 @@ async def list_bookmarks(user: Annotated[User, Depends(current_user)]) -> Bookma
     return BookmarksOut(items=[_out(b, user) for b in items], total=len(items), max=MAX_BOOKMARKS)
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(throttle)])
 async def create_bookmark(
     body: BookmarkIn, response: Response, user: Annotated[User, Depends(current_user)]
 ) -> BookmarkOut:
@@ -58,7 +59,7 @@ async def create_bookmark(
     return _out(b, user)
 
 
-@router.patch("/{bookmark_id}")
+@router.patch("/{bookmark_id}", dependencies=[Depends(throttle)])
 async def update_note(
     bookmark_id: int, body: BookmarkNoteIn, user: Annotated[User, Depends(current_user)]
 ) -> BookmarkOut:
@@ -68,7 +69,9 @@ async def update_note(
     return _out(b, user)
 
 
-@router.delete("/{bookmark_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{bookmark_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(throttle)]
+)
 async def delete_bookmark(bookmark_id: int, user: Annotated[User, Depends(current_user)]) -> None:
     if not await BookmarkService.remove_by_id(user.tg_id, bookmark_id):
         raise NotFound
