@@ -152,3 +152,12 @@ async def test_public_files_are_cached_for_a_day(
     for path in ("/", "/index.html", "/plans"):
         r = await static_client.get(path)
         assert r.headers["cache-control"] == "no-cache"
+
+
+async def test_static_responses_carry_hardening_headers(static_client: httpx.AsyncClient) -> None:
+    for path in ("/", "/plans/progress/3", "/assets/app-abc.js", "/favicon.svg"):
+        r = await static_client.get(path)
+        assert r.status_code == 200
+        assert r.headers["x-content-type-options"] == "nosniff"
+        assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+        assert "x-frame-options" not in r.headers  # сломал бы Telegram Web (приложение в iframe)
