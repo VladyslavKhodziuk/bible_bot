@@ -48,8 +48,13 @@ async def test_feedback_saved_and_admin_notified_with_relay(
 
 @pytest.mark.parametrize(
     "body",
-    [{"kind": "x", "text": "достаточно длинно"}, {"kind": "bug", "text": "abc"},
-     {"kind": "bug", "text": "   a  "}, {"kind": "bug", "text": "я" * 2001}, {"kind": "bug"}],
+    [
+        {"kind": "x", "text": "достаточно длинно"},
+        {"kind": "bug", "text": "abc"},
+        {"kind": "bug", "text": "   a  "},
+        {"kind": "bug", "text": "я" * 2001},
+        {"kind": "bug"},
+    ],
 )
 async def test_feedback_validation(app: FastAPI, client: httpx.AsyncClient, body: dict) -> None:
     app.state.bot = _bot()

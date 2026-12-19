@@ -24,10 +24,14 @@ def send_all(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
 async def _tick() -> list[int]:
     await scheduler.send_daily_verses(MagicMock())
     await asyncio.gather(*scheduler._deliveries)
-    return [
-        [u.tg_id for u in call.args[1]] + [u.tg_id for u in call.args[3]]
-        for call in scheduler._send_all.await_args_list
-    ][0] if scheduler._send_all.await_args_list else []
+    return (
+        [
+            [u.tg_id for u in call.args[1]] + [u.tg_id for u in call.args[3]]
+            for call in scheduler._send_all.await_args_list
+        ][0]
+        if scheduler._send_all.await_args_list
+        else []
+    )
 
 
 async def test_new_time_and_zone_pick_up_user(send_all: AsyncMock) -> None:
