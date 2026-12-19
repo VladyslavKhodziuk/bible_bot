@@ -83,3 +83,41 @@ class ReadOut(BaseModel):
     kind: CounterKind | None
     milestone: int | None
     chapters_read: int
+
+
+class SearchHitOut(BaseModel):
+    abbrev: str
+    book_name: str
+    chapter: int
+    verse: int
+    text: str
+    match_start: int
+    match_len: int
+
+
+class SearchOut(BaseModel):
+    total: int
+    truncated: bool
+    items: list[SearchHitOut]
+
+
+class TopicOut(BaseModel):
+    id: str
+    emoji: str
+    name: str
+
+
+class TopicVerseOut(BaseModel):
+    abbrev: str
+    book_name: str
+    chapter: int
+    verse: int
+    text: str
+
+
+class TopicDetailOut(BaseModel):
+    id: str
+    emoji: str
+    name: str
+    intro: str
+    verses: list[TopicVerseOut]

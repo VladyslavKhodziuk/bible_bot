@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bible/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_bible_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bible/translations": {
         parameters: {
             query?: never;
@@ -157,6 +174,40 @@ export interface paths {
         patch: operations["patch_settings_api_me_settings_patch"];
         trace?: never;
     };
+    "/api/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topics */
+        get: operations["topics_api_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/topics/{topic_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topic */
+        get: operations["topic_api_topics__topic_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -260,10 +311,71 @@ export interface components {
             /** Reading Days */
             reading_days: number;
         };
+        /** SearchHitOut */
+        SearchHitOut: {
+            /** Abbrev */
+            abbrev: string;
+            /** Book Name */
+            book_name: string;
+            /** Chapter */
+            chapter: number;
+            /** Match Len */
+            match_len: number;
+            /** Match Start */
+            match_start: number;
+            /** Text */
+            text: string;
+            /** Verse */
+            verse: number;
+        };
+        /** SearchOut */
+        SearchOut: {
+            /** Items */
+            items: components["schemas"]["SearchHitOut"][];
+            /** Total */
+            total: number;
+            /** Truncated */
+            truncated: boolean;
+        };
         /** SettingsIn */
         SettingsIn: {
             /** Translation */
             translation: string;
+        };
+        /** TopicDetailOut */
+        TopicDetailOut: {
+            /** Emoji */
+            emoji: string;
+            /** Id */
+            id: string;
+            /** Intro */
+            intro: string;
+            /** Name */
+            name: string;
+            /** Verses */
+            verses: components["schemas"]["TopicVerseOut"][];
+        };
+        /** TopicOut */
+        TopicOut: {
+            /** Emoji */
+            emoji: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** TopicVerseOut */
+        TopicVerseOut: {
+            /** Abbrev */
+            abbrev: string;
+            /** Book Name */
+            book_name: string;
+            /** Chapter */
+            chapter: number;
+            /** Text */
+            text: string;
+            /** Verse */
+            verse: number;
         };
         /** TranslationOut */
         TranslationOut: {
@@ -323,6 +435,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_bible_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                translation?: string | null;
+                testament?: ("ot" | "nt") | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
                 };
             };
             /** @description Validation Error */
@@ -572,6 +719,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topics_api_topics_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_api_topics__topic_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicDetailOut"];
                 };
             };
             /** @description Validation Error */

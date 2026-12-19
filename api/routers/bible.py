@@ -1,6 +1,8 @@
-from typing import Annotated, Any
+import asyncio
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Path, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
+from pydantic import StringConstraints
 
 from api.auth import current_user
 from api.schemas import (
@@ -10,6 +12,8 @@ from api.schemas import (
     ChapterRefOut,
     ReadIn,
     ReadOut,
+    SearchHitOut,
+    SearchOut,
     TranslationOut,
     TranslationsOut,
 )
@@ -67,6 +71,38 @@ async def read(body: ReadIn, user: Annotated[User, Depends(current_user)]) -> Re
         milestone=res.milestone_reached,
         chapters_read=await ReadingService.chapters_read(user.tg_id),
     )
+
+
+SEARCH_LIMIT = 200
+SearchQ = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+
+
+@router.get("/search")
+async def search(
+    q: Annotated[SearchQ, Query()],
+    user: Annotated[User, Depends(current_user)],
+    translation: str | None = None,
+    testament: Literal["ot", "nt"] | None = None,
+) -> SearchOut:
+    translation = translation or user.translation
+    if translation not in TRANSLATIONS:
+        raise NotFound
+    # полный скан Библии: в поток, чтобы не блокировать polling
+    found = await asyncio.to_thread(BibleService.search, q, translation, SEARCH_LIMIT, testament)
+    needle = q.lower()
+    items = [
+        SearchHitOut(
+            abbrev=h["abbrev"],
+            book_name=BibleService.get_book_name(h["abbrev"], user.lang),
+            chapter=h["chapter"],
+            verse=h["verse"],
+            text=h["text"],
+            match_start=h["text"].lower().find(needle),
+            match_len=len(needle),
+        )
+        for h in found
+    ]
+    return SearchOut(total=len(items), truncated=len(items) >= SEARCH_LIMIT, items=items)
 
 
 @router.get("/{translation}/books")
