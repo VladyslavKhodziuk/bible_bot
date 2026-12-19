@@ -242,3 +242,12 @@ async def test_cancelled_request_returns_attempt(monkeypatch, alerts) -> None:
 def test_tests_never_reach_google() -> None:
     with pytest.raises(RuntimeError, match="Gemini"):
         svc.get_client().models.generate_content(model="m", contents=[], config=None)
+
+
+async def test_hung_gemini_times_out_and_returns_attempt(monkeypatch, alerts) -> None:
+    monkeypatch.setattr(svc, "_CALL_TIMEOUT", 0.05)
+    models = _use(monkeypatch, FakeModels("поздно", delay=0.3))
+    result = await AIPastorService.ask(U, SECRET, "ru", TZ)
+    assert result.answer is None
+    assert len(models.calls) == 3
+    assert await _count() == 0

@@ -40,6 +40,9 @@ MAX_QUESTION_LENGTH = 1000
 
 _MAX_RETRIES = 3
 _RETRY_DELAY = 1.0  # секунды, удваивается: 1, 2, 4
+# У google-genai по умолчанию нет таймаута: зависший вызов держал бы бронь и _in_flight.
+# shortcut: поток с зависшим вызовом доживает сам, пока Google не ответит.
+_CALL_TIMEOUT = 30.0
 _TRANSIENT_CODES = (429, 500, 502, 503, 504)
 
 
@@ -286,11 +289,14 @@ async def _generate(contents: list[types.Content], user_id: int) -> tuple[str, b
     response = None
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
-            response = await asyncio.to_thread(
-                client.models.generate_content,
-                model=MODEL_NAME,
-                contents=contents,
-                config=config,
+            response = await asyncio.wait_for(
+                asyncio.to_thread(
+                    client.models.generate_content,
+                    model=MODEL_NAME,
+                    contents=contents,
+                    config=config,
+                ),
+                _CALL_TIMEOUT,
             )
             break
         except APIError as e:
