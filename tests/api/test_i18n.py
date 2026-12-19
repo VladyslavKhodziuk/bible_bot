@@ -16,6 +16,8 @@ _APP_KEYS = {
     "app.greeting.night",
     "app.error.generic",
     "app.error.offline",
+    "app.error.retry",
+    "app.loading",
 }
 
 
@@ -67,7 +69,7 @@ _BIBLE_KEYS = {
     "verse_add_bookmark", "verse_remove_bookmark", "verse_copy", "verse_share",
     "note_placeholder", "note_save", "copied", "bookmark_saved", "bookmark_limit",
     "bookmarks_empty_hint", "search_found", "search_truncated", "search_empty",
-    "search_min", "translation_missing_book", "counter_progress_toast",
+    "search_min", "search_all", "translation_missing_book", "counter_progress_toast", "counter_close",
 }  # fmt: skip
 _PLURAL = {"en": ("one", "other"), "es": ("one", "other")}
 

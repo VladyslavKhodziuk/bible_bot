@@ -24,8 +24,13 @@ class ReadingService:
                 .values(user_id=tg_id, abbrev=abbrev, chapter=chapter, first_read_at=utcnow())
                 .on_conflict_do_nothing(index_elements=["user_id", "abbrev", "chapter"])
             )
-            pos = {"abbrev": abbrev, "chapter": chapter, "verse": verse,
-                   "translation": translation, "updated_at": utcnow()}
+            pos = {
+                "abbrev": abbrev,
+                "chapter": chapter,
+                "verse": verse,
+                "translation": translation,
+                "updated_at": utcnow(),
+            }
             await session.execute(
                 insert(ReadingPosition)
                 .values(user_id=tg_id, **pos)

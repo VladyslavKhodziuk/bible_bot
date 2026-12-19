@@ -43,7 +43,7 @@ export function prefetchChapter(qc: QueryClient, translation: string, abbrev: st
 
 export function useMarkRead() {
   return useMutation({
-    mutationFn: (body: ReadIn) =>
+    mutationFn: (body: Omit<ReadIn, 'verse'> & { verse?: number }) =>
       apiFetch<ReadOut>('/api/bible/read', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
