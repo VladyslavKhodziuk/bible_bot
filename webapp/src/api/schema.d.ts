@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/bible/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read */
+        post: operations["read_api_bible_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bible/translations": {
         parameters: {
             query?: never;
@@ -106,6 +123,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/counter/explained": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Counter Explained */
+        post: operations["counter_explained_api_me_counter_explained_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/settings": {
         parameters: {
             query?: never;
@@ -181,6 +215,8 @@ export interface components {
         };
         /** MeOut */
         MeOut: {
+            /** Chapters Read */
+            chapters_read: number;
             /** First Name */
             first_name: string | null;
             /**
@@ -198,6 +234,31 @@ export interface components {
             timezone: string;
             /** Translation */
             translation: string;
+        };
+        /** ReadIn */
+        ReadIn: {
+            /** Abbrev */
+            abbrev: string;
+            /** Chapter */
+            chapter: number;
+            /** Translation */
+            translation: string;
+            /**
+             * Verse
+             * @default 1
+             */
+            verse: number;
+        };
+        /** ReadOut */
+        ReadOut: {
+            /** Chapters Read */
+            chapters_read: number;
+            /** Kind */
+            kind: ("onboarding" | "milestone" | "progress") | null;
+            /** Milestone */
+            milestone: number | null;
+            /** Reading Days */
+            reading_days: number;
         };
         /** SettingsIn */
         SettingsIn: {
@@ -240,6 +301,41 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_api_bible_read_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     translations_api_bible_translations_get: {
         parameters: {
             query?: never;
@@ -413,6 +509,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    counter_explained_api_me_counter_explained_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

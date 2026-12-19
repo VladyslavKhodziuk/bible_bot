@@ -1,8 +1,9 @@
 from typing import Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from services.bible_service import TRANSLATIONS
+from services.counter_display import CounterKind
 
 
 class ErrorOut(BaseModel):
@@ -18,6 +19,7 @@ class MeOut(BaseModel):
     timezone: str
     reading_days: int
     prayer_days: int
+    chapters_read: int
 
 
 class SettingsIn(BaseModel):
@@ -67,3 +69,17 @@ class ChapterOut(BaseModel):
     prev: ChapterRefOut | None
     next: ChapterRefOut | None
     bookmarks: dict[int, int]
+
+
+class ReadIn(BaseModel):
+    translation: str
+    abbrev: str = Field(max_length=10)
+    chapter: int
+    verse: int = Field(default=1, ge=1)
+
+
+class ReadOut(BaseModel):
+    reading_days: int
+    kind: CounterKind | None
+    milestone: int | None
+    chapters_read: int

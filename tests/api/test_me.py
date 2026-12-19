@@ -22,6 +22,7 @@ async def test_me_creates_user_on_first_open(client: httpx.AsyncClient) -> None:
     assert body["lang"] == "ru"
     assert body["reading_days"] == 0
     assert body["prayer_days"] == 0
+    assert body["chapters_read"] == 0
     created = await UserService.get(77)
     assert created is not None
     assert body["timezone"] == created.timezone == resolve_user_timezone("ru")
@@ -49,6 +50,7 @@ async def test_me_returns_existing_user_settings(client: httpx.AsyncClient) -> N
         "timezone": "Europe/Madrid",
         "reading_days": 5,
         "prayer_days": 2,
+        "chapters_read": 0,
     }
 
 

@@ -154,6 +154,10 @@
       },
       "MeOut": {
         "properties": {
+          "chapters_read": {
+            "title": "Chapters Read",
+            "type": "integer"
+          },
           "first_name": {
             "anyOf": [
               {
@@ -203,9 +207,87 @@
           "translation",
           "timezone",
           "reading_days",
-          "prayer_days"
+          "prayer_days",
+          "chapters_read"
         ],
         "title": "MeOut",
+        "type": "object"
+      },
+      "ReadIn": {
+        "properties": {
+          "abbrev": {
+            "maxLength": 10,
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "chapter": {
+            "title": "Chapter",
+            "type": "integer"
+          },
+          "translation": {
+            "title": "Translation",
+            "type": "string"
+          },
+          "verse": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Verse",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "translation",
+          "abbrev",
+          "chapter"
+        ],
+        "title": "ReadIn",
+        "type": "object"
+      },
+      "ReadOut": {
+        "properties": {
+          "chapters_read": {
+            "title": "Chapters Read",
+            "type": "integer"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "onboarding",
+                  "milestone",
+                  "progress"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "milestone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Milestone"
+          },
+          "reading_days": {
+            "title": "Reading Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reading_days",
+          "kind",
+          "milestone",
+          "chapters_read"
+        ],
+        "title": "ReadOut",
         "type": "object"
       },
       "SettingsIn": {
@@ -308,6 +390,62 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/bible/read": {
+      "post": {
+        "operationId": "read_api_bible_read_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read"
+      }
+    },
     "/api/bible/translations": {
       "get": {
         "operationId": "translations_api_bible_translations_get",
@@ -592,6 +730,45 @@
           }
         },
         "summary": "Get Me"
+      }
+    },
+    "/api/me/counter/explained": {
+      "post": {
+        "operationId": "counter_explained_api_me_counter_explained_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Counter Explained"
       }
     },
     "/api/me/settings": {

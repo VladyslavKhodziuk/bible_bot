@@ -8,13 +8,17 @@ from api.schemas import (
     BooksOut,
     ChapterOut,
     ChapterRefOut,
+    ReadIn,
+    ReadOut,
     TranslationOut,
     TranslationsOut,
 )
 from models import User
 from services.bible_service import TRANSLATIONS, BibleService
 from services.bookmark_service import MAX_BOOKMARKS, BookmarkService
+from services.counter_display import counter_kind
 from services.errors import NotFound
+from services.reading_service import ReadingService
 
 router = APIRouter(prefix="/bible")
 
@@ -27,6 +31,17 @@ def _books(translation: str) -> list[dict[str, Any]]:
     return BibleService.get_books_for_translation(translation)
 
 
+def _chapter(translation: str, abbrev: str, chapter: int) -> tuple[list[str], list[str]]:
+    """Порядок книг перевода и стихи главы; 404 на неизвестный перевод/книгу/главу."""
+    order = [b["abbrev"] for b in _books(translation)]
+    if abbrev not in order:
+        raise NotFound
+    verses = BibleService.get_chapter(abbrev, chapter, translation)
+    if verses is None:
+        raise NotFound
+    return order, verses
+
+
 @router.get("/translations")
 async def translations(user: Annotated[User, Depends(current_user)]) -> TranslationsOut:
     codes = BibleService.get_translations_for_lang(user.lang)
@@ -35,6 +50,22 @@ async def translations(user: Annotated[User, Depends(current_user)]) -> Translat
     return TranslationsOut(
         current=user.translation,
         items=[TranslationOut(code=c, name_key=f"translation_names.{c}") for c in codes],
+    )
+
+
+@router.post("/read")
+async def read(body: ReadIn, user: Annotated[User, Depends(current_user)]) -> ReadOut:
+    _, verses = _chapter(body.translation, body.abbrev, body.chapter)
+    if body.verse > len(verses):
+        raise NotFound
+    res = await ReadingService.mark_opened(
+        user.tg_id, body.translation, body.abbrev, body.chapter, body.verse
+    )
+    return ReadOut(
+        reading_days=res.count,
+        kind=counter_kind(res, user.lang),
+        milestone=res.milestone_reached,
+        chapters_read=await ReadingService.chapters_read(user.tg_id),
     )
 
 
@@ -61,12 +92,7 @@ async def chapter(
     response: Response,
     user: Annotated[User, Depends(current_user)],
 ) -> ChapterOut:
-    order = [b["abbrev"] for b in _books(translation)]
-    if abbrev not in order:
-        raise NotFound
-    verses = BibleService.get_chapter(abbrev, chapter, translation)
-    if verses is None:
-        raise NotFound
+    order, verses = _chapter(translation, abbrev, chapter)
     total = BibleService.get_chapters_count(abbrev, translation)
     i = order.index(abbrev)
 

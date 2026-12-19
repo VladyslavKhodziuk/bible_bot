@@ -21,6 +21,7 @@ export const meFixture = {
   timezone: 'Europe/Kyiv',
   reading_days: 3,
   prayer_days: 2,
+  chapters_read: 0,
 }
 
 export const server = setupServer(
