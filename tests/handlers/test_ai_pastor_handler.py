@@ -45,6 +45,12 @@ async def test_answer_sent(monkeypatch):
     assert "Прости его" in msg.answer.await_args.args[0]
 
 
+async def test_answer_with_angle_brackets_is_escaped(monkeypatch):
+    # Бот шлёт HTML: «<» или «&» в ответе модели иначе роняют отправку (аудит DEF-1).
+    msg = await _ask(monkeypatch, AskResult(answer="a < b & c", is_crisis=False, remaining=2))
+    assert "a &lt; b &amp; c" in msg.answer.await_args.args[0]
+
+
 async def test_unavailable_sends_fallback(monkeypatch):
     msg = await _ask(monkeypatch, AskResult(answer=None, is_crisis=False, remaining=3))
     assert fallback_message(ai_pastor.DEFAULT_LANG) in msg.answer.await_args.args[0]

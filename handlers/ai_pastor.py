@@ -1,5 +1,6 @@
 """Хэндлер раздела 'AI Пастырь' — согласие, FSM ожидания вопроса, ответ AI."""
 from config import DEFAULT_LANG, DEFAULT_TZ
+import html
 import logging
 
 from aiogram import Router, F, Bot
@@ -239,7 +240,10 @@ async def receive_question(message: Message, state: FSMContext, bot: Bot):
     remaining = result.remaining
     is_crisis = result.is_crisis
     # Модель недоступна — заглушка, попытка не потрачена
-    response_text = result.answer if result.answer is not None else fallback_message(lang)
+    # Ответ модели — простой текст, а сообщение уходит как HTML; заглушка уже HTML.
+    response_text = (
+        html.escape(result.answer) if result.answer is not None else fallback_message(lang)
+    )
 
     # Префикс для кризисных
     if is_crisis:
