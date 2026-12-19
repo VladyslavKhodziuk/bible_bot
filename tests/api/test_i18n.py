@@ -25,7 +25,8 @@ def _app_only(lang: str) -> set[str]:
     return {
         k
         for k in export_app_strings(lang)
-        if k.startswith("app.") and not k.startswith(("app.bible.", "app.home.", "app.plans."))
+        if k.startswith("app.")
+        and not k.startswith(("app.bible.", "app.home.", "app.plans.", "app.prayers."))
     }
 
 
@@ -130,3 +131,34 @@ def test_plans_keys_present(lang: str) -> None:
     got = {k[len("app.plans.") :] for k in export_app_strings(lang) if k.startswith("app.plans.")}
     forms = {f"days_{f}" for f in _PLURAL.get(lang, ("one", "few", "many", "other"))}
     assert got == _PLANS_KEYS | forms
+
+
+_PRAYERS_KEYS = {
+    "tab_today", "tab_mine", "tab_favorites", "amen", "amen_done", "days_praying",
+    "counter_progress_toast", "close", "topics", "topics_title", "random", "another",
+    "empty_today", "fav_add", "fav_remove", "fav_limit", "fav_empty", "mine_active",
+    "mine_answered", "tag_all", "tag_family", "tag_work", "tag_health", "tag_gratitude",
+    "tag_none", "search", "add", "edit_title", "new_title", "field_title", "field_text",
+    "field_tag", "save", "delete", "delete_confirm", "mark_answered", "mark_active",
+    "answered_on", "limit_reached", "empty_active", "empty_answered", "empty_search", "deleted",
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_prayers_keys_present(lang: str) -> None:
+    data = export_app_strings(lang)
+    got = {k[len("app.prayers.") :] for k in data if k.startswith("app.prayers.")}
+    assert got == _PRAYERS_KEYS
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_prayer_counter_texts_exported(lang: str) -> None:
+    data = export_app_strings(lang)
+    for key in (
+        "onboarding",
+        "onboarding_button",
+        "daily_progress",
+        "milestones.3",
+        "milestones.1000",
+    ):
+        assert f"pray.counter.{key}" in data
